@@ -15,7 +15,16 @@ import os, sys, json, ssl, smtplib, urllib.request, urllib.parse, html
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 
-CATS = [("thunderboxes", "Thunderboxes"), ("scenery", "Scenery"), ("swag", "Swag Bag"), ("performance", "Performance")]
+CATS = [("vibes", "Vibes"), ("scenery", "Scenery"), ("swag", "Swag Bag"), ("performance", "Performance")]
+
+def norm(o):
+    """Vibes replaced Thunderboxes: an older score with no Vibes counts its Thunderboxes score instead."""
+    if o.get("vibes") is None and o.get("thunderboxes") is not None:
+        o["vibes"], o["vibes_note"], o["_tb"] = o["thunderboxes"], o.get("thunderboxes_note"), True
+    return o
+
+def label_for(k, label, o):
+    return "Thunderboxes \U0001F6BD" if k == "vibes" and o.get("_tb") else label
 DAYS = 7
 
 def fetch(path, params):
@@ -56,13 +65,14 @@ def when(ts):
     except Exception: return ""
 
 def score_card(o):
+    norm(o)
     race = o.get("races") or o.get("race_requests")
     total = sum(o.get(k) or 0 for k, _ in CATS)
     who = o.get("display_name") or ("Admin" if o.get("source") == "admin" else "Runner")
     kind = "Official" if o.get("source") == "admin" else ("Public (entered by admin)" if o.get("on_behalf") else "Public")
     newrace = ' <span style="background:#fef3c7;color:#92400e;border-radius:10px;padding:1px 7px;font-size:12px">new race</span>' if not o.get("races") and o.get("race_requests") else ""
     rows = "".join(
-        f'<tr><td style="padding:3px 10px 3px 0;color:#444">{label}</td><td style="padding:3px 10px 3px 0;font-weight:bold">{esc(o.get(k))}</td>'
+        f'<tr><td style="padding:3px 10px 3px 0;color:#444">{label_for(k, label, o)}</td><td style="padding:3px 10px 3px 0;font-weight:bold">{esc(o.get(k))}</td>'
         f'<td style="padding:3px 0;color:#555;font-style:italic">{esc(o.get(k + "_note") or "")}</td></tr>'
         for k, label in CATS)
     return f'''<div style="border:1px solid #ddd;border-left:4px solid #5ddb56;border-radius:8px;padding:10px 12px;margin:10px 0">
@@ -111,6 +121,7 @@ def recipients(kind):
 
 def build_daily(pending, requests, site):
     def line(o):
+        norm(o)
         race = o.get("races") or o.get("race_requests")
         total = sum(o.get(k) or 0 for k, _ in CATS)
         new = ' <span style="background:#fef3c7;color:#92400e;border-radius:10px;padding:1px 7px;font-size:12px">new race</span>' if not o.get("races") else ""
