@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MARMCast Race Ladder</title>
-<meta name="description" content="MARMCast Race Ladder: community scores for running events. Thunderboxes, scenery, swag bag and performance.">
+<meta name="description" content="MARMCast Race Ladder: community scores for running events. Vibes, scenery, swag bag and performance.">
 <link rel="icon" href="marmcast.jpg">
 <link rel="apple-touch-icon" href="marmcast.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -169,6 +169,9 @@ nav button.on{color:#fff;border-color:var(--brand2)}
 .similar.block{background:#2b1414;border-color:#7f1d1d}
 .newrace{background:#1c1c1c}
 .previewbar{background:var(--purple)}
+.tbm{font-size:12px;margin-left:2px;cursor:help}
+.addvibes{border:1px dashed var(--line);border-radius:10px;padding:10px;margin-top:10px}
+.addvibes .dots{margin:6px 0}
 .guide h2{margin-top:0}
 .guide h3,.guide .gh{font-size:17px;margin:26px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--brand2)}
 .guide p,.guide li{line-height:1.55}
@@ -252,6 +255,7 @@ tbody tr:hover td:nth-child(2){background:var(--chip)}
     </div>
     <div class="tablewrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
     <p class="muted" id="legend"></p>
+    <p class="muted" id="tbNote" hidden>🚽 = Thunderboxes score. These races were reviewed before Vibes replaced Thunderboxes, so the toilets score stands in until they get a Vibes score.</p>
   </section>
 
   <!-- SUBMIT -->
@@ -413,7 +417,8 @@ tbody tr:hover td:nth-child(2){background:var(--chip)}
 <li><strong>Official only / + Verified public:</strong> official shows the hosts' and guests' official scores; + Verified public adds approved community scores.</li>
 <li><strong>Filters:</strong> search by race, town or country, or filter by country, distance, year or runner (Tim's races, Andy's races, Other runners).</li>
 <li><strong>Name tags</strong> under each race show who ran it: green <strong>Tim</strong>, amber <strong>Andy</strong>, grey <strong>Other</strong> (guests), and <strong>+1 public</strong> when community scores are included.</li>
-<li><strong>Rank</strong> follows the column you sort by. Tap a heading such as <strong>Thunderboxes</strong> and the best thunderboxes become rank 1. Ties share a rank.</li>
+<li><strong>Rank</strong> follows the column you sort by. Tap a heading such as <strong>Scenery</strong> and the best scenery becomes rank 1. Ties share a rank.</li>
+<li><strong>🚽 in the Vibes column:</strong> Vibes replaced Thunderboxes. Races reviewed before the change show their Thunderboxes score in the Vibes column, marked 🚽, until someone adds a Vibes score. Totals are still out of 20, and race pages show which category each review used.</li>
 <li><strong>Race pages:</strong> tap any race to see its radar chart, each category score, year-on-year totals and every review with its notes. Admins also get <strong>Make official / Make public</strong> and <strong>Delete</strong> buttons on each review.</li>
 </ul>
 <h3>Adding scores</h3>
@@ -474,6 +479,7 @@ tbody tr:hover td:nth-child(2){background:var(--chip)}
 <li><strong>Tap a result</strong> to open its details: total out of 20, radar chart, each score with its note, who ran it, and when it was submitted and published.</li>
 <li><strong>Make official / Make public</strong> moves a score between the official and public results. A score with a 0 can't be made public.</li>
 <li><strong>Delete</strong> removes a score for good (tap twice to confirm).</li>
+<li><strong>Add a Vibes score:</strong> a review scored before Vibes replaced Thunderboxes shows an <strong>Add a Vibes score</strong> box in its details. Pick a score, add a note if you like, and tap <strong>Save</strong>. The Vibes score then counts instead of Thunderboxes, which stays on record.</li>
 </ul>
 <p>To correct a score's numbers or a runner's name, ask the site owner: it's a quick fix in the database.</p>
 <h3>Staying informed</h3>
@@ -542,7 +548,7 @@ tbody tr:hover td:nth-child(2){background:var(--chip)}
 <script>
 /* ---------- Categories: edit labels/descriptions here ---------- */
 const CATS = [
-  {k:"thunderboxes", s:"Thunderboxes", d:"Toilets: how many, queues, state of them"},
+  {k:"vibes",        s:"Vibes",        d:"Atmosphere, crowds and spirit"},   // replaced Thunderboxes; older scores keep theirs (shown with 🚽)
   {k:"scenery",      s:"Scenery",      d:"Views along the route"},
   {k:"swag",         s:"Swag Bag",     d:"Medal, T-shirt, goodies"},
   {k:"performance",  s:"Performance",  d:"How well you ran on the day"}
@@ -555,6 +561,7 @@ const ICON_PATHS = {
   overall:'<path d="M8 3.5h8v5.5a4 4 0 0 1-8 0z"/><path d="M8 5.5H5.2a3 3 0 0 0 3 4.3M16 5.5h2.8a3 3 0 0 1-3 4.3"/><path d="M12 13v3.5M9 20.5h6M10 16.5h4v4h-4z"/>',
   count:'<circle cx="9" cy="8" r="3.2"/><path d="M3.2 20a5.8 5.8 0 0 1 11.6 0"/><circle cx="17.2" cy="9" r="2.5"/><path d="M15.6 14.3A4.6 4.6 0 0 1 21 18.8"/>',
   thunderboxes:'<path d="M6 21V8.5a6 6 0 0 1 12 0V21"/><path d="M3.5 21h17"/><rect x="9" y="11.5" width="6" height="9.5" rx="1"/><path d="M14 5.6a1.7 1.7 0 1 1-1.9-2 1.4 1.4 0 0 0 1.9 2z"/>',
+  vibes:'<path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"/><path d="M18.5 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/><path d="M5.5 15.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/>',
   scenery:'<path d="M2 20l6.2-9.2 4 5.4 3.1-4.2L22 20z"/><circle cx="17.2" cy="5.8" r="2.3"/>',
   swag:'<path d="M8 2.5l3.2 7.3M16 2.5l-3.2 7.3"/><circle cx="12" cy="15.3" r="5.6"/><path d="M12 12.6l.85 1.75 1.9.25-1.4 1.3.36 1.9-1.71-.92-1.71.92.36-1.9-1.4-1.3 1.9-.25z"/>',
   performance:'<circle cx="12" cy="14" r="7.2"/><path d="M12 14v-3.8M9.8 2.8h4.4M12 2.8v4M18.6 7.4l1.6-1.6"/>'
@@ -753,11 +760,24 @@ function whoChips(list){
 const included = () => S.scores.filter(o => S.runner ? runnersOf(o).includes(S.runner) : (S.src==="all" || o.source==="admin"));
 const MAXT = 5*CATS.length;   // overall is a total out of 20
 const fmtT = v => v==null ? "–" : String(Math.round(v*10)/10);
+/* Vibes replaced Thunderboxes. An older score with no Vibes counts its Thunderboxes score in that
+   place (flagged _tb, shown with 🚽) until an admin adds Vibes to it. */
+const TB = "🚽", TB_TIP = "Thunderboxes score: reviewed before Vibes replaced Thunderboxes";
+function normScore(o){
+  if(o && o.vibes==null && o.thunderboxes!=null){ o.vibes=o.thunderboxes; o.vibes_note=o.thunderboxes_note; o._tb=true; }
+  return o;
+}
+const catName = (c,o) => c.k==="vibes" && o?._tb ? "Thunderboxes "+TB : c.s;
+const tbMark = on => on ? ` <span class="tbm" title="${TB_TIP}">${TB}</span>` : "";
 function aggregate(list){
   const out={n:list.length, cats:{}};
   CATS.forEach(c=>{ out.cats[c.k]=mean(list.map(o=>o[c.k]).filter(v=>typeof v==="number")); });
   const got=Object.values(out.cats).filter(v=>v!=null);
-  out.overall = got.length ? got.reduce((x,y)=>x+y,0) : null;   // total of the category averages, out of MAXT
+  out.overall = got.length ? got.reduce((x,y)=>x+y,0) : null;   // total of the category averages, out of MAXT (every score counts)
+  // The Vibes column shows real Vibes scores only; if a race has none yet, it shows the Thunderboxes average with 🚽
+  const real=list.filter(o=>!o._tb && typeof o.vibes==="number");
+  if(real.length && real.length<list.length) out.cats.vibes=mean(real.map(o=>o.vibes));
+  out.vibesTb = !real.length && out.cats.vibes!=null;
   return out;
 }
 
@@ -792,12 +812,13 @@ function renderTable(){
   });
   const ar = kk => S.sort.k===kk ? (S.sort.dir<0?" ▼":" ▲") : "";
   $("tbl").tHead.innerHTML = `<tr><th data-k="rank" class="rankcol">${icon("rank")}Rank${ar("rank")}<div style="font-weight:400;font-size:11px;opacity:.75">${S.rankBy==="Overall"?"":"by "+S.rankBy}</div></th><th data-k="name">${icon("race")}Race${ar("name")}</th>${CATS.map(c=>`<th data-k="${c.k}">${icon(c.k)}${c.s}${ar(c.k)}</th>`).join("")}<th data-k="n">${icon("count")}Runners${ar("n")}</th><th data-k="overall">${icon("overall")}Overall <span style="font-weight:400;opacity:.7">/${MAXT}</span>${ar("overall")}</th></tr>`;
+  $("tbNote").hidden = !rows.some(x=>x.a.vibesTb);
   const tb=$("tbl").tBodies[0], span=CATS.length+4;
   if(!S.races.length) tb.innerHTML=`<tr><td colspan="${span}" class="empty">${S.sb?"No races yet.":"Loading…"}</td></tr>`;
   else if(!rows.length) tb.innerHTML=`<tr><td colspan="${span}" class="empty">${(q||dist||yr||ctry) ? "No scored races match those filters." : "No scores yet. Be the first: tap <b>Submit a score</b>."}</td></tr>`;
   else tb.innerHTML = rows.map(({r,a,rank,list})=>`<tr data-id="${esc(r.id)}"><td class="rankcol"><span class="rank r${rank}">${rank}</span></td>
       <td><div class="rname">${esc(r.name)}</div><div class="muted">${place(r)} · ${esc(r.distance)} · ${esc(r.terrain)}${r.organiser?` · ${esc(r.organiser)}`:""}</div><div class="whos">${whoChips(list)}</div></td>
-      ${CATS.map(c=>`<td><span class="sc" style="${heat(a.cats[c.k])}">${fmt(a.cats[c.k])}</span></td>`).join("")}
+      ${CATS.map(c=>`<td><span class="sc" style="${heat(a.cats[c.k])}">${fmt(a.cats[c.k])}</span>${tbMark(c.k==="vibes"&&a.vibesTb)}</td>`).join("")}
       <td>${a.n||"–"}</td>
       <td><span class="sc" style="font-size:14px;${heat(a.overall==null?null:a.overall/CATS.length)}">${fmtT(a.overall)}</span></td></tr>`).join("");
   $("legend").textContent = S.runner==="Other"
@@ -827,7 +848,7 @@ function reviewHtml(o){
     <div class="flex"><span class="pill ${o.source}">${o.source==="admin"?"Official":"Verified public"}</span><b>${o.year}</b>
     <span class="muted">${esc(o.display_name || (o.source==="admin"?"Admin":"Runner"))} · overall ${fmtT(aggregate([o]).overall)}</span>
     ${S.isAdmin?`<span style="margin-left:auto" class="flex">${srcBtn(o)}<button class="btn ghost sm" data-del="${esc(o.id)}">Delete</button></span>`:""}</div>
-    ${CATS.map(c=>`<div class="cat">${c.s}: <b>${o[c.k]}</b>${o[c.k+"_note"]?` · <i>${esc(o[c.k+"_note"])}</i>`:""}</div>`).join("")}
+    ${CATS.map(c=>`<div class="cat">${catName(c,o)}: <b>${o[c.k]}</b>${o[c.k+"_note"]?` · <i>${esc(o[c.k+"_note"])}</i>`:""}</div>`).join("")}
   </div>`;
 }
 function openRace(id){
@@ -841,7 +862,8 @@ function openRace(id){
     <div class="card" style="margin-top:12px">
       <div class="flex"><span class="sc" style="font-size:22px;${heat(a.overall==null?null:a.overall/CATS.length)}">${fmtT(a.overall)}</span>
       <span class="muted">out of ${MAXT}, from ${a.n} runner${a.n===1?"":"s"} (${S.src==="admin"?"official only":"official + verified public"})</span></div>
-      <div class="radarwrap">${radar(a)}<div class="bars">${CATS.map(c=>`<div class="bar"><span class="l">${icon(c.k)}${c.s}</span><span class="t"><span class="f" style="width:${a.cats[c.k]?(a.cats[c.k]/5)*100:0}%"></span></span><span class="v">${fmt(a.cats[c.k])}</span></div>`).join("")}</div></div>
+      <div class="radarwrap">${radar(a)}<div class="bars">${CATS.map(c=>`<div class="bar"><span class="l">${icon(c.k)}${c.s}</span><span class="t"><span class="f" style="width:${a.cats[c.k]?(a.cats[c.k]/5)*100:0}%"></span></span><span class="v">${fmt(a.cats[c.k])}${tbMark(c.k==="vibes"&&a.vibesTb)}</span></div>`).join("")}</div></div>
+      ${a.vibesTb?`<div class="muted" style="font-size:12px">${TB} Vibes not scored yet: showing the Thunderboxes score instead.</div>`:""}
     </div>
     ${years.length>1?`<div class="card"><h3 style="margin-top:0">Year on year</h3>${years.map(y=>{const ay=aggregate(list.filter(o=>o.year===y));return `<div class="bar"><span class="l">${y} <span class="muted">(${ay.n})</span></span><span class="t"><span class="f" style="width:${(ay.overall/MAXT)*100}%"></span></span><span class="v">${fmtT(ay.overall)}</span></div>`}).join("")}</div>`:""}
     <div class="card"><h3 style="margin-top:0">Scores & notes</h3>
@@ -901,7 +923,7 @@ function checkSubmission(){
   }
   if(all && raceId && !S.isAdmin){
     const off=aggregate(S.scores.filter(o=>o.race_id===raceId && o.source==="admin"));
-    if(off.n){ const far=CATS.filter(c=>c.k!=="performance" && off.cats[c.k]!=null && Math.abs(S.rates[c.k]-off.cats[c.k])>=2).length;
+    if(off.n){ const far=CATS.filter(c=>c.k!=="performance" && !(c.k==="vibes"&&off.vibesTb) && off.cats[c.k]!=null && Math.abs(S.rates[c.k]-off.cats[c.k])>=2).length;
       if(far>=2) C.push({ok:true, warn:true, msg:`${far} categories are 2+ points away from the official average, so an admin will look closely`}); }
   }
   return {C, pass:C.every(c=>c.ok), raceId, year, nr};
@@ -976,7 +998,7 @@ function textFlags(fields){ // fields: [[label, text], ...]
   if(ln.length) out.push(`Contains a web link in: ${ln.join(", ")}`);
   return out;
 }
-function scoreFlags(p){ return textFlags([["name",p.display_name], ...CATS.map(c=>[`${c.s} note`, p[c.k+"_note"]])]); }
+function scoreFlags(p){ return textFlags([["name",p.display_name], ...CATS.map(c=>[`${catName(c,p)} note`, p[c.k+"_note"]])]); }
 
 /* ---------- admin: review queue ---------- */
 function renderQueue(){
@@ -985,13 +1007,13 @@ function renderQueue(){
     const r=raceById(p.race_id), vals=CATS.map(c=>p[c.k]), warns=[];
     const rq = !p.race_id ? S.requests.find(x=>x.id===p.request_id) : null;
     const off=aggregate(S.scores.filter(o=>o.race_id===p.race_id && o.source==="admin"));
-    if(off.n){ const far=CATS.filter(c=>c.k!=="performance" && off.cats[c.k]!=null && Math.abs(p[c.k]-off.cats[c.k])>=2); if(far.length>=2) warns.push(`2+ points from official average on: ${far.map(c=>c.s).join(", ")}`); }
+    if(off.n){ const far=CATS.filter(c=>c.k!=="performance" && !(c.k==="vibes"&&(off.vibesTb||p._tb)) && off.cats[c.k]!=null && Math.abs(p[c.k]-off.cats[c.k])>=2); if(far.length>=2) warns.push(`2+ points from official average on: ${far.map(c=>c.s).join(", ")}`); }
     else warns.push("No official scores yet to compare against");
     const flags=[...scoreFlags(p), ...(rq?textFlags([["race name",rq.name],["race town",rq.city],["organiser",rq.organiser],["race note",rq.note]]):[])];
     return `<div class="item${flags.length?" flagged":""}" data-id="${esc(p.id)}">
       <div class="flex"><b>${esc(r?raceLabel(r):(rq?raceLabel(rq):"Unknown race"))}</b>${flags.length?`<span class="pill flag">Check this</span>`:""}${isNew(new Date(p.created_at).getTime())?`<span class="pill new">New</span>`:""}${rq?`<span class="pill pending">New race</span>`:""}<span class="muted">${p.year} · ${esc(p.display_name||"Runner")}</span></div>
       ${rq?`<div class="similar">This score came with a new race. <button class="linkbtn" data-goraces>Add or link the race in Manage races</button> first. The score then comes back here to approve.</div>`:""}
-      ${CATS.map(c=>`<div class="muted" style="margin:2px 0">${c.s}: <b>${p[c.k]}</b>${p[c.k+"_note"]?` · ${esc(p[c.k+"_note"])}`:""}</div>`).join("")}
+      ${CATS.map(c=>`<div class="muted" style="margin:2px 0">${catName(c,p)}: <b>${p[c.k]}</b>${p[c.k+"_note"]?` · ${esc(p[c.k+"_note"])}`:""}</div>`).join("")}
       <ul class="checks">${flags.map(f=>`<li class="flagline"><span class="i bad">✕</span>${esc(f)}</li>`).join("")}${warns.length?warns.map(w=>`<li><span class="i wa">!</span>${esc(w)}</li>`).join(""):`<li><span class="i ok">✓</span>No warnings</li>`}</ul>
       <input class="reason" placeholder="Note to submitter if rejecting (optional)" style="margin:6px 0">
       <div class="flex"><button class="btn sm" data-act="approve" ${rq?"disabled":""}>Approve</button><button class="btn ghost sm" data-act="approveoff" ${rq?"disabled":""}>Approve as official</button><button class="btn bad sm" data-act="reject">Reject</button><button class="btn ghost sm" data-act="delete">Delete</button></div>
@@ -1271,7 +1293,7 @@ function renderResults(){
   $("resultsList").innerHTML = list.length ? list.map(o=>`<div class="row openable" data-open="${esc(o.id)}"><div class="grow">
       <span class="pill ${o.status==="approved"?o.source:o.status}">${o.status==="approved"?(o.source==="admin"?"Official":"Public"):"Rejected"}</span>
       ${isNew(pubTime(o))?`<span class="pill new">New</span>`:""}<b>${esc(raceById(o.race_id)?.name||"Unknown race")}</b> ${o.year} · overall ${fmtT(aggregate([o]).overall)}
-      <div class="muted">${esc(o.display_name||(o.source==="admin"?"Admin":"Runner"))} · ${CATS.map(c=>`${c.s} ${o[c.k]}`).join(" · ")}</div>
+      <div class="muted">${esc(o.display_name||(o.source==="admin"?"Admin":"Runner"))} · ${CATS.map(c=>`${catName(c,o)} ${o[c.k]}`).join(" · ")}</div>
       <div class="muted">${o.status==="approved"?"Published":"Rejected"} ${fmtWhen(pubTime(o))}${o.source==="public"?(o.on_behalf?" · entered by an admin":o.reviewed_by?` · approved by ${o.reviewed_by===uid()?"you":"another admin"}`:""):""}</div></div>
       ${srcBtn(o)}<button class="btn ghost sm" data-del="${esc(o.id)}">Delete</button></div>`).join("")
     : `<div class="empty">${when==="since"?"Nothing published since your last visit.":"No results match."}</div>`;
@@ -1309,9 +1331,14 @@ function openResult(id, mineView){
     <div class="card" style="margin-top:12px">
       <div class="flex"><span class="sc" style="font-size:22px;${heat(a.overall/CATS.length)}">${fmtT(a.overall)}</span><span class="muted">out of ${MAXT}</span></div>
       <div class="radarwrap">${radar(a)}<div class="bars">
-        ${CATS.map(c=>`<div class="bar"><span class="l">${icon(c.k)}${c.s}</span><span class="t"><span class="f" style="width:${(o[c.k]/5)*100}%"></span></span><span class="v">${o[c.k]}</span></div>
+        ${CATS.map(c=>`<div class="bar"><span class="l">${icon(c.k)}${catName(c,o)}</span><span class="t"><span class="f" style="width:${(o[c.k]/5)*100}%"></span></span><span class="v">${o[c.k]}</span></div>
           ${o[c.k+"_note"]?`<div class="resnote">“${esc(o[c.k+"_note"])}”</div>`:""}`).join("")}
       </div></div>
+      ${adminView && o._tb && o.status!=="pending" ? `<div class="addvibes" id="addVibes"><b>Add a Vibes score</b>
+        <div class="muted" style="font-size:13px">This was scored before Vibes replaced Thunderboxes. A Vibes score will count instead of Thunderboxes (which stays on record).</div>
+        <div class="dots" id="avDots">${[0,1,2,3,4,5].map(n=>`<button type="button" data-n="${n}"${n===0?(o.source==="admin"?' class="zero" title="Only for official scores"':' hidden'):""}>${n}</button>`).join("")}</div>
+        <input id="avNote" maxlength="500" placeholder="Notes on vibes (optional)">
+        <p style="margin:8px 0 0"><button class="btn sm" id="avSave" disabled>Save Vibes score</button></p></div>` : ""}
     </div>
     <div class="card"><table class="dtl">${detail.map(([k,v])=>`<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table></div>
     <div class="flex">${r?`<button class="btn" data-race="${esc(r.id)}">Open race page</button>`:""}${adminView?`${srcBtn(o)}<button class="btn ghost sm" data-del="${esc(o.id)}">Delete</button>`:""}</div>`);
@@ -1319,6 +1346,18 @@ function openResult(id, mineView){
   sh.querySelector("[data-race]")?.addEventListener("click",()=>openRace(r.id));
   sh.querySelector("[data-setsrc]")?.addEventListener("click",async e=>{ if(await setSource(e.currentTarget)) openResult(id); });
   sh.querySelector("[data-del]")?.addEventListener("click",async e=>{ if(await deleteScore(id,e.currentTarget)) closeModal(); });
+  if($("addVibes")){
+    let v=null;
+    $("avDots").onclick=e=>{ const b=e.target.closest("button[data-n]"); if(!b) return; v=+b.dataset.n;
+      [...$("avDots").children].forEach(x=>x.classList.toggle("on",x===b)); $("avSave").disabled=false; };
+    $("avSave").onclick=async()=>{
+      if(v===null) return;
+      $("avSave").disabled=true;
+      const {error}=await S.sb.from("scores").update({vibes:v, vibes_note:$("avNote").value.trim()||null}).eq("id",id);
+      if(error){ $("avSave").disabled=false; return toast("Couldn't save: "+error.message); }
+      toast("Vibes score added"); await loadAll(); openResult(id);
+    };
+  }
 }
 
 /* ---------- admin sign in ---------- */
@@ -1405,15 +1444,15 @@ async function loadAll(){
   const [r,s]=await Promise.all([ S.sb.from("races").select("*").order("name"), S.sb.from("scores").select("*").eq("status","approved") ]);
   if(r.error||s.error){ const e=r.error||s.error; console.error(e);
     status("Couldn’t load race data. Supabase said: "+(e.message||e.code||"no reply")+(e.code?` (${e.code})`:"")+". If the database was paused, try again in a minute."); return; }
-  status(""); S.races=r.data; S.scores=s.data;
-  S.mine = uid() ? ((await S.sb.from("scores").select("*, race_requests(name)").eq("user_id",uid()).order("created_at",{ascending:false})).data||[]) : [];
+  status(""); S.races=r.data; S.scores=(s.data||[]).map(normScore);
+  S.mine = uid() ? ((await S.sb.from("scores").select("*, race_requests(name)").eq("user_id",uid()).order("created_at",{ascending:false})).data||[]).map(normScore) : [];
   if(S.isAdmin){
     const [qq,aa,rq]=await Promise.all([
       S.sb.from("scores").select("*").eq("status","pending").order("created_at"),
       S.sb.from("scores").select("*").neq("status","pending"),
       S.sb.from("race_requests").select("*").order("created_at")
     ]);
-    S.queue=qq.data||[]; S.adminAll=aa.data||[]; S.requests=rq.data||[];
+    S.queue=(qq.data||[]).map(normScore); S.adminAll=(aa.data||[]).map(normScore); S.requests=rq.data||[];
     const fb=await S.sb.from("feedback").select("*").order("created_at",{ascending:false}).limit(500);
     S.feedback=fb.error?null:(fb.data||[]);   // null = feedback.sql not run yet
     if(S.prefs===undefined){ const {data}=await S.sb.from("admin_prefs").select("*").eq("user_id",uid()).maybeSingle(); S.prefs=data||null; }
