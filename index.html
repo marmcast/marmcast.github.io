@@ -255,7 +255,7 @@ tbody tr:hover td:nth-child(2){background:var(--chip)}
     </div>
     <div class="tablewrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
     <p class="muted" id="legend"></p>
-    <p class="muted" id="tbNote" hidden>🚽 = Thunderboxes score. These races were reviewed before Vibes replaced Thunderboxes, so the toilets score stands in until they get a Vibes score.</p>
+    <p class="muted" id="tbNote" hidden>🚽 = Thunderboxes score. These races were reviewed before Vibes replaced Thunderboxes, so the toilets score stands in until the race gets a Vibes score. Once it has one, only Vibes counts.</p>
   </section>
 
   <!-- SUBMIT -->
@@ -772,12 +772,13 @@ const tbMark = on => on ? ` <span class="tbm" title="${TB_TIP}">${TB}</span>` : 
 function aggregate(list){
   const out={n:list.length, cats:{}};
   CATS.forEach(c=>{ out.cats[c.k]=mean(list.map(o=>o[c.k]).filter(v=>typeof v==="number")); });
-  const got=Object.values(out.cats).filter(v=>v!=null);
-  out.overall = got.length ? got.reduce((x,y)=>x+y,0) : null;   // total of the category averages, out of MAXT (every score counts)
-  // The Vibes column shows real Vibes scores only; if a race has none yet, it shows the Thunderboxes average with 🚽
+  // Vibes beats Thunderboxes: once a race has any real Vibes score, Thunderboxes stop counting for it
+  // (column and total). Only a race with no Vibes at all falls back to its Thunderboxes average, shown with 🚽.
   const real=list.filter(o=>!o._tb && typeof o.vibes==="number");
   if(real.length && real.length<list.length) out.cats.vibes=mean(real.map(o=>o.vibes));
   out.vibesTb = !real.length && out.cats.vibes!=null;
+  const got=Object.values(out.cats).filter(v=>v!=null);
+  out.overall = got.length ? got.reduce((x,y)=>x+y,0) : null;   // total of the column averages, out of MAXT, so the columns always add up
   return out;
 }
 
