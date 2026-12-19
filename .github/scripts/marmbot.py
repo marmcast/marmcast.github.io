@@ -30,7 +30,7 @@ from html import escape as esc
 FEED_URL = os.environ.get("FEED_URL") or "https://feeds.buzzsprout.com/2488903.rss"
 # Episodes before this date were imported by hand; MARMBot starts after them.
 PODCAST_START = os.environ.get("PODCAST_START") or "2026-12-14"
-WHISPER_MODEL = os.environ.get("WHISPER_MODEL") or "small.en"
+WHISPER_MODEL = os.environ.get("WHISPER_MODEL") or "medium.en"
 MAX_ATTEMPTS = 3
 UA = "MARMBot/1.0 (MARMCast Race Ladder)"
 OFFICIAL_RUNNERS = ["Tim (MARM)", "Andy Goldsby", "Tim & Andy (joint)"]
@@ -208,7 +208,18 @@ REVIEW_SCHEMA = {
         },
         "required": ["race_name", "year", "scorer", "fourth_category", "fourth", "scenery", "swag", "performance",
                      "fourth_note", "scenery_note", "swag_note", "performance_note", "timestamp", "confidence"]}}},
-    "required": ["reviews"],
+    "mentioned": {"type": "ARRAY", "items": {
+        "type": "OBJECT",
+        "properties": {
+            "name": {"type": "STRING", "description": "Race name without year or sponsor"},
+            "city": {"type": "STRING"},
+            "country": {"type": "STRING", "description": "ISO 3166 two-letter code, e.g. GB"},
+            "distance": {"type": "STRING", "enum": DISTANCES},
+            "terrain": {"type": "STRING", "enum": TERRAINS},
+            "context": {"type": "STRING", "description": "Why it came up, under 15 words, e.g. 'Andy has booked it for 2027'"},
+        },
+        "required": ["name", "city", "country", "distance", "terrain", "context"]}},
+    "required": ["reviews", "mentioned"],
 }
 
 
@@ -235,6 +246,11 @@ Rules:
 - confidence: high if the scores were stated clearly; medium or low if you had to infer or the transcript is garbled.
 - If there are no reviews, return an empty list.
 
+MENTIONED races are separate: organised running events that come up in the episode without being scored
+(booked, recommended, run by a guest or listener, planned for next year...). List each one that is NOT already in KNOWN RACES.
+Skip parkruns, junior parkruns, virtual runs, vague ones ("a local 10K"), and events you can't name properly.
+Give your best guess for city, country and distance, and a short context. Don't list a race here if it's in "reviews".
+
 EPISODE: {episode['title']}
 
 KNOWN RACES (name | distance | place | also known as):
@@ -252,7 +268,8 @@ def ask_gemini(prompt, model):
         try:
             data = http("POST", url, {"x-goog-api-key": env("GEMINI_API_KEY")}, body, timeout=300)
             text = "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
-            return json.loads(text).get("reviews", [])
+            data = json.loads(text)
+            return data.get("reviews", []), data.get("mentioned", [])
         except urllib.error.HTTPError as e:
             if e.code in (429, 500, 503) and attempt < 3:
                 log(f"Gemini busy (HTTP {e.code}); waiting a minute and trying again...")
@@ -383,6 +400,33 @@ def add_to_site(episode, reviews, admin):
     return added, skipped
 
 
+MAX_MENTIONS = 50   # safety cap in case the AI lists far too many
+
+
+def check_mentions(found, races, reviews):
+    """Mentioned races not already on the site, not already suggested, and not being reviewed."""
+    taken = {norm(r["new_race"]["name"]) for r in reviews if r["new_race"]}
+    taken |= {norm(q.get("name")) for q in sb("GET", "race_requests", {"select": "name"})}
+    out = []
+    for m in found:
+        name = re.sub(r"\b(19|20)\d{2}\b", "", str(m.get("name") or "")).strip()
+        if len(name) < 4 or "parkrun" in name.lower() or match_race(name, races) or norm(name) in taken:
+            continue
+        taken.add(norm(name))
+        out.append({"name": name[:120], "city": str(m.get("city") or "Unknown")[:80], "country": str(m.get("country") or "GB").upper()[:2],
+                    "distance": m.get("distance") if m.get("distance") in DISTANCES else "Other",
+                    "context": str(m.get("context") or "").strip()[:150]})
+    return out[:MAX_MENTIONS]
+
+
+def suggest_races(episode, mentions, admin):
+    for m in mentions:
+        ctx = f": {m['context']}" if m["context"] else ""
+        sb("POST", "race_requests", body={"name": m["name"], "city": m["city"], "country": m["country"], "distance": m["distance"],
+           "user_id": admin, "note": f"Mentioned by MARMBot in {episode['title']}{ctx}"[:300]}, prefer="return=minimal")
+    return len(mentions)
+
+
 def record(episode, status, **extra):
     row = {"guid": episode["guid"], "title": episode["title"], "audio_url": episode["audio_url"],
            "published_at": episode["published_at"].isoformat() if episode["published_at"] else None,
@@ -433,7 +477,7 @@ def review_card(rv, status=""):
             f'<table style="margin-top:6px;border-collapse:collapse">{rows}</table></div>')
 
 
-def summary_email(episode, added, skipped, rejected, preview):
+def summary_email(episode, added, skipped, rejected, preview, mentions=()):
     site = os.environ.get("SITE") or "https://marmcast.github.io"
     head = ('<div style="background:#000;color:#fff;padding:14px 16px;border-radius:10px"><div style="font-size:20px;font-weight:900">MARMCAST '
             '<span style="color:#5ddb56">RACE LADDER</span></div><div style="color:#ccc;font-size:13px">MARMBot · the podcast robot</div></div>')
@@ -442,15 +486,27 @@ def summary_email(episode, added, skipped, rejected, preview):
     elif added:
         intro = (f"<p>MARMBot listened to <b>{esc(episode['title'])}</b> and drafted <b>{len(added)}</b> score(s). "
                  "They're waiting in the <b>Review queue</b>: check each against the episode, then approve, fix or delete.</p>")
+    elif skipped:
+        intro = (f"<p>MARMBot listened to <b>{esc(episode['title'])}</b>. The race scores it heard are already on the site, "
+                 "so there's nothing new to review.</p>")
     else:
-        intro = f"<p>MARMBot listened to <b>{esc(episode['title'])}</b> and found no new race scores.</p>"
+        intro = (f"<p>MARMBot listened to <b>{esc(episode['title'])}</b> and <b>found no race scores</b> in it. "
+                 "Nothing needs doing, unless you know a race was scored on the show: if so, add it in <b>Submit a score</b>.</p>")
     body = "".join(review_card(r) for r in added)
     body += "".join(review_card(r, "already on the site, skipped") for r in skipped)
     if rejected:
         body += f'<p style="color:#888;font-size:13px">{len(rejected)} other possible review(s) were left out because the scores didn\'t make sense: {esc("; ".join(rejected))}.</p>'
-    btn = "" if preview or not added else f'<p><a href="{esc(site)}" style="background:#5ddb56;color:#061006;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:bold">Open the Review queue</a></p>'
+    if mentions:
+        items = "".join(f'<li>{esc(m["name"])} <span style="color:#666">({esc(m["distance"])}, {esc(m["city"])}, {esc(m["country"])})'
+                        f'{" · " + esc(m["context"]) if m["context"] else ""}</span></li>' for m in mentions)
+        what_m = "would be suggested" if preview else "have been added to <b>Manage races</b> as race suggestions"
+        body += (f'<p style="margin-top:18px"><b>{len(mentions)} race(s) mentioned without a score</b> {what_m}. '
+                 f'Add, link or dismiss each one:</p><ul style="font-size:14px">{items}</ul>')
+    btn = "" if preview or not (added or mentions) else f'<p><a href="{esc(site)}" style="background:#5ddb56;color:#061006;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:bold">Open the Review queue</a></p>'
     html = f'<div style="font-family:Arial,Helvetica,sans-serif;max-width:640px;margin:auto;color:#111">{head}{intro}{body}{btn}</div>'
-    what = "preview" if preview else (f"{len(added)} score(s) to review" if added else "no new scores")
+    what = "preview" if preview else (f"{len(added)} score(s) to review" if added else "scores already on the site" if skipped else "no scores found")
+    if mentions and not preview:
+        what += f", {len(mentions)} race suggestion(s)"
     email(f"MARMBot: {episode['title']} ({what})", html)
 
 
@@ -486,7 +542,7 @@ def run():
         races = sb("GET", "races", {"select": "id,name,aliases,city,country,distance", "order": "name"})
         model = gemini_model()
         log(f"Asking {model} for race scores...")
-        found = ask_gemini(build_prompt(ep, races, transcript), model)
+        found, mentioned = ask_gemini(build_prompt(ep, races, transcript), model)
         year = ep["published_at"].year if ep["published_at"] else datetime.now().year
         reviews, rejected = [], []
         for rv in found:
@@ -496,20 +552,36 @@ def run():
             else:
                 rejected.append(f"{rv.get('race_name', '?')} ({problem})")
         log(f"Found {len(reviews)} review(s){f', left out {len(rejected)}' if rejected else ''}.")
-        draft = [{k: v for k, v in r.items() if k != "race"} | {"race_id": r["race"]["id"] if r["race"] else None} for r in reviews]
+        mentions = check_mentions(mentioned, races, reviews)
+        log(f"Races mentioned without a score and not on the site: {len(mentions)}.")
+        draft = {"reviews": [{k: v for k, v in r.items() if k != "race"} | {"race_id": r["race"]["id"] if r["race"] else None} for r in reviews],
+                 "mentioned": mentions}
         if preview:
             if seen.get(ep["guid"], {}).get("status") != "done":   # don't undo a finished episode
                 record(ep, "preview", attempts=attempts - 1, scores_found=len(reviews), draft=draft, transcript=transcript)
-            summary_email(ep, reviews, [], rejected, True)
+            summary_email(ep, reviews, [], rejected, True, mentions)
             return
-        added, skipped = add_to_site(ep, reviews, admin_id())
+        admin = admin_id()
+        added, skipped = add_to_site(ep, reviews, admin)
         log(f"Added {len(added)} to the Review queue; {len(skipped)} already on the site.")
+        suggest_races(ep, mentions, admin)
+        log(f"Suggested {len(mentions)} race(s) in Manage races.")
         record(ep, "done", attempts=attempts, scores_found=len(added), draft=draft, transcript=transcript, error=None)
-        summary_email(ep, added, skipped, rejected, False)
+        summary_email(ep, added, skipped, rejected, False, mentions)
     except Exception as e:
         msg = str(e)[:500]
         try:
             record(ep, "failed", attempts=attempts, error=msg)
+        except Exception:
+            pass
+        try:
+            again = "It will try again on its next run (every 3 hours)." if attempts < MAX_ATTEMPTS and not env("EPISODE", False) \
+                else "It won't try this episode again by itself: run it from GitHub (Actions > MARMBot > Run workflow) once the problem is fixed."
+            email(f"MARMBot couldn't finish {ep['title']}",
+                  '<div style="font-family:Arial,Helvetica,sans-serif;max-width:640px;margin:auto;color:#111">'
+                  f"<p>MARMBot started on <b>{esc(ep['title'])}</b> but couldn't finish (attempt {attempts} of {MAX_ATTEMPTS}).</p>"
+                  f'<p style="background:#f4f4f4;padding:8px 10px;border-radius:6px;font-size:13px">{esc(msg)}</p>'
+                  f"<p>{again} Nothing was added to the site.</p></div>")
         except Exception:
             pass
         sys.exit(f"Failed on {ep['title']}: {msg}" + (" Will try again on the next run." if attempts < MAX_ATTEMPTS else " Giving up on this episode."))
