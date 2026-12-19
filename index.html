@@ -1550,10 +1550,22 @@ async function refreshRole(){
   if(S.session && !S.session.user.is_anonymous){ const {data}=await S.sb.rpc("is_admin"); S.realAdmin = data===true; }
   S.isAdmin = S.realAdmin && !S.preview;
 }
+// Supabase returns at most 1,000 rows per request, so long lists (races incl. parkruns, scores) are fetched in pages
+async function fetchAll(make, page=1000){
+  const out=[];
+  for(let from=0;;from+=page){
+    const {data,error}=await make().range(from, from+page-1);
+    if(error) return {data:null, error};
+    out.push(...(data||[]));
+    if(!data || data.length<page) return {data:out, error:null};
+  }
+}
 async function loadAll(){
   // Download saving: the ladder only needs the numbers, so notes are left out here and
   // fetched for one race at a time when someone opens it (notes are most of the data).
-  const [r,s]=await Promise.all([ S.sb.from("races").select("*").order("name"), S.sb.from("scores").select(SCORE_COLS).eq("status","approved") ]);
+  const [r,s]=await Promise.all([
+    fetchAll(()=>S.sb.from("races").select("*").order("name").order("id")),
+    fetchAll(()=>S.sb.from("scores").select(SCORE_COLS).eq("status","approved").order("id")) ]);
   if(r.error||s.error){ const e=r.error||s.error; console.error(e);
     status("Couldn’t load race data. Supabase said: "+(e.message||e.code||"no reply")+(e.code?` (${e.code})`:"")+". If the database was paused, try again in a minute."); return; }
   const ps=await S.sb.from("app_settings").select("parkrun_public").eq("id",1).maybeSingle();
@@ -1563,7 +1575,7 @@ async function loadAll(){
   if(S.isAdmin){
     const [qq,aa,rq]=await Promise.all([
       S.sb.from("scores").select("*").eq("status","pending").order("created_at"),
-      S.sb.from("scores").select(SCORE_COLS).neq("status","pending"),
+      fetchAll(()=>S.sb.from("scores").select(SCORE_COLS).neq("status","pending").order("id")),
       S.sb.from("race_requests").select("*").order("created_at")
     ]);
     S.queue=(qq.data||[]).map(o=>({...normScore(o),_full:true})); S.adminAll=(aa.data||[]).map(normScore); S.requests=rq.data||[];
