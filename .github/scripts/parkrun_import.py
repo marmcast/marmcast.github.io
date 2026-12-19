@@ -129,7 +129,13 @@ def main():
     if not events:
         sys.exit("No UK parkruns found in the list, so nothing was added.")
 
-    have = sb("GET", "races", {"select": "name,aliases,website"})
+    have, off = [], 0
+    while True:   # Supabase returns at most 1,000 rows per request
+        page = sb("GET", "races", {"select": "name,aliases,website", "order": "id", "limit": 1000, "offset": off}) or []
+        have += page
+        if len(page) < 1000:
+            break
+        off += 1000
     keys = {name_key(n) for r in have for n in [r["name"], *(r.get("aliases") or [])]}
     sites = {(r.get("website") or "").rstrip("/").lower() for r in have if r.get("website")}
     new, seen = [], set()
