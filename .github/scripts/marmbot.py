@@ -544,7 +544,10 @@ def run():
             log("Transcribing (this takes a while)..."); t0 = time.time()
             transcript = transcribe(audio)
             log(f"Transcribed in {int(time.time() - t0) // 60} minutes ({len(transcript.split())} words).")
-        races = sb("GET", "races", {"select": "id,name,aliases,city,country,distance", "order": "name"})
+        try:   # leave parkruns out: MARMBot only drafts race reviews, and there are hundreds of them
+            races = sb("GET", "races", {"select": "id,name,aliases,city,country,distance", "kind": "neq.parkrun", "order": "name"})
+        except Exception:   # parkrun_preview.sql not run yet (no kind column)
+            races = sb("GET", "races", {"select": "id,name,aliases,city,country,distance", "order": "name"})
         model = gemini_model()
         log(f"Asking {model} for race scores...")
         found, mentioned = ask_gemini(build_prompt(ep, races, transcript), model)
