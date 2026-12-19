@@ -450,7 +450,7 @@ tbody tr:hover td:nth-child(2){background:var(--chip)}
 <li><strong>Reject:</strong> type an optional note first; the runner sees it under My submissions.</li>
 <li><strong>Delete:</strong> removes it completely (tap twice to confirm).</li>
 </ul>
-<p><strong>🤖 MARMBot</strong> scores come from MARMBot, the podcast robot, which listens to each new MARMCast episode and drafts any race scores it hears as official scores. The blue note says which episode and roughly when in it. Check them against the episode, then tap <strong>Approve (official)</strong>, or delete one that's wrong. You can't edit a drafted score's numbers here: delete it and add the right one in <strong>Submit a score</strong>. You'll get an email each time MARMBot drafts something.</p>
+<p><strong>🤖 MARMBot</strong> scores come from MARMBot, the podcast robot, which listens to each new MARMCast episode and drafts any race scores it hears as official scores. The blue note says which episode and roughly when in it. Check them against the episode, then tap <strong>Approve (official)</strong>, or delete one that's wrong. Tap <strong>Edit</strong> first to fix the race, year, runner, category, scores or notes. You'll get an email each time MARMBot drafts something.</p>
 <p>A score marked <strong>New race</strong> came with a race that isn't on the site yet. Its <strong>Approve</strong> button stays grey until you add or link the race in <strong>Manage races</strong>; the score then comes back to the queue.</p>
 <h3>Managing races</h3>
 <p>Only admins can add or change races, so every race has one standard name. Everything happens in <strong>Manage races</strong>.</p>
@@ -1031,7 +1031,7 @@ function renderQueue(){
       <input class="reason" placeholder="Note to submitter if rejecting (optional)" style="margin:6px 0">
       <div class="flex">${p.source==="admin"
         ? `<button class="btn sm" data-act="approve" ${rq?"disabled":""}>Approve (official)</button>`
-        : `<button class="btn sm" data-act="approve" ${rq?"disabled":""}>Approve</button><button class="btn ghost sm" data-act="approveoff" ${rq?"disabled":""}>Approve as official</button>`}<button class="btn bad sm" data-act="reject">Reject</button><button class="btn ghost sm" data-act="delete">Delete</button></div>
+        : `<button class="btn sm" data-act="approve" ${rq?"disabled":""}>Approve</button><button class="btn ghost sm" data-act="approveoff" ${rq?"disabled":""}>Approve as official</button>`}${p.source==="admin"?`<button class="btn ghost sm" data-act="edit">Edit</button>`:""}<button class="btn bad sm" data-act="reject">Reject</button><button class="btn ghost sm" data-act="delete">Delete</button></div>
     </div>`;
   }).join("") : `<div class="empty">Nothing waiting for review.</div>`;
 }
@@ -1039,6 +1039,7 @@ $("queueList").addEventListener("click",async e=>{
   if(e.target.closest("[data-goraces]")) return showTab("manageraces");
   const b=e.target.closest("button[data-act]"); if(!b) return;
   const box=b.closest(".item"), id=box.dataset.id;
+  if(b.dataset.act==="edit") return editDraft(id);
   if(b.dataset.act==="delete"){ await deleteScore(id,b); return; }
   box.querySelectorAll("button").forEach(x=>x.disabled=true);
   const upd = b.dataset.act==="approve" || b.dataset.act==="approveoff"
@@ -1048,6 +1049,61 @@ $("queueList").addEventListener("click",async e=>{
   if(error){ toast("Couldn't update: "+error.message); box.querySelectorAll("button").forEach(x=>x.disabled=false); return; }
   toast(b.dataset.act==="approveoff"?"Approved as official":b.dataset.act==="approve"?"Approved":"Rejected"); loadAll();
 });
+
+/* ---------- admin: edit a drafted official score (e.g. from MARMBot) before approving ---------- */
+function editDraft(id){
+  const o=S.queue.find(x=>x.id===id); if(!o) return;
+  let cat = o._tb ? "thunderboxes" : "vibes";
+  const v = {}; CATS.forEach(c=>v[c.k]=o[c.k]);
+  const known = OFFICIAL_RUNNERS.includes(o.display_name);
+  const rq = !o.race_id ? S.requests.find(x=>x.id===o.request_id) : null;
+  const races=[...S.races].sort((a,b)=>a.name.localeCompare(b.name));
+  const catLabel = () => cat==="vibes" ? "Vibes" : "Thunderboxes 🚽";
+  openModal(`<h2>Edit draft</h2>
+    <p class="muted">Fix anything MARMBot got wrong, then save. It stays in the Review queue for you to approve.</p>
+    ${o.auto_note?`<div class="autonote">${esc(o.auto_note)}</div>`:""}
+    <label>Race</label>
+    ${rq ? `<div class="similar">New race waiting to be added: <b>${esc(rq.name)}</b>. Add or link it in Manage races; this score follows it.</div>`
+         : `<select id="eRace">${races.map(r=>`<option value="${esc(r.id)}"${r.id===o.race_id?" selected":""}>${esc(raceLabel(r))}</option>`).join("")}</select>`}
+    <div class="grid2">
+      <div><label>Year run</label><select id="eYear">${YEARS.map(y=>`<option${y===o.year?" selected":""}>${y}</option>`).join("")}</select></div>
+      <div><label>Who ran it?</label><select id="eWho">${OFFICIAL_RUNNERS.map(n=>`<option${n===o.display_name?" selected":""}>${esc(n)}</option>`).join("")}<option value="__guest"${known?"":" selected"}>Someone else (guest)…</option></select>
+        <input id="eGuest" maxlength="40" placeholder="e.g. Stu Cashmore (guest)" style="margin-top:6px" value="${known?"":esc(o.display_name||"")}" ${known?"hidden":""}></div>
+    </div>
+    <label>First category</label>
+    <div class="seg" id="eCat"><button type="button" data-c="vibes" class="${cat==="vibes"?"on":""}">Vibes</button><button type="button" data-c="thunderboxes" class="${cat==="thunderboxes"?"on":""}">Thunderboxes 🚽</button></div>
+    <div class="muted" style="font-size:12px;margin-top:4px">Use Thunderboxes only if the score was for the toilets under the old category.</div>
+    <div id="eRates">${CATS.map(c=>`<div class="rate"><div class="top"><div class="lbl">${icon(c.k)}<span class="elbl" data-k="${c.k}">${c.k==="vibes"?catLabel():c.s}</span></div>
+      <div class="dots" data-k="${c.k}">${[0,1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" class="${n===0?"zero ":""}${n===v[c.k]?"on":""}">${n}</button>`).join("")}</div></div>
+      <input id="eN-${c.k}" maxlength="500" value="${esc(o[c.k+"_note"]||"")}" placeholder="Notes (optional)"></div>`).join("")}</div>
+    <div id="eProb" class="probs"></div>
+    <p><button class="btn" id="eSave">Save changes</button></p>`);
+  $("eWho").oninput=()=>{ $("eGuest").hidden=$("eWho").value!=="__guest"; };
+  $("eCat").onclick=e=>{ const b=e.target.closest("button[data-c]"); if(!b) return; cat=b.dataset.c;
+    [...$("eCat").children].forEach(x=>x.classList.toggle("on",x===b)); $("sheet").querySelector('.elbl[data-k="vibes"]').textContent=catLabel(); };
+  $("eRates").onclick=e=>{ const b=e.target.closest("button[data-n]"); if(!b) return; v[b.parentElement.dataset.k]=+b.dataset.n;
+    [...b.parentElement.children].forEach(x=>x.classList.toggle("on",x===b)); };
+  $("eSave").onclick=async()=>{
+    const vals=CATS.map(c=>v[c.k]);
+    let who=$("eWho").value;
+    if(who==="__guest"){ const g=$("eGuest").value.trim(); who = !g ? "" : /\)$/.test(g) ? g : `${g} (guest)`; }
+    const prob = vals.some(x=>typeof x!=="number") ? "Give every category a score"
+      : (new Set(vals).size===1 && [0,1,5].includes(vals[0])) ? `All ${vals[0]}s isn’t allowed`
+      : !who ? "Type the guest’s name" : "";
+    $("eProb").textContent=prob; if(prob) return;
+    const note=k=>$("eN-"+k).value.trim()||null;
+    const upd={year:+$("eYear").value, display_name:who,
+      scenery:v.scenery, scenery_note:note("scenery"), swag:v.swag, swag_note:note("swag"), performance:v.performance, performance_note:note("performance"),
+      vibes:null, vibes_note:null, thunderboxes:null, thunderboxes_note:null};
+    upd[cat]=v.vibes; upd[cat+"_note"]=note("vibes");
+    if($("eRace")) upd.race_id=$("eRace").value;
+    $("eSave").disabled=true;
+    const {error}=await S.sb.from("scores").update(upd).eq("id",id);
+    $("eSave").disabled=false;
+    if(error){ $("eProb").textContent = error.code==="23505" ? `${who} already has an official score for this race in ${upd.year}` : error.code==="23514" ? "Those scores aren’t allowed" : "Couldn't save: "+error.message; return; }
+    closeModal(); toast("Draft updated. Approve it when you're happy"); loadAll();
+  };
+}
 
 /* ---------- admin: races ---------- */
 $("rBtn").onclick=async()=>{
