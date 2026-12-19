@@ -206,6 +206,8 @@ table.dtl th{color:var(--muted);font-weight:600;width:130px;cursor:default}
 .summary div{margin:4px 0}
 .summary .x{position:absolute;top:8px;right:10px;background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer}
 .pill.new{background:var(--brand2);color:#061006}
+.pill.auto{background:rgba(96,165,250,.18);color:#93c5fd}
+.autonote{background:#111c2b;border:1px solid #1e3a5f;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13px;color:#cfe1ff}
 .pill.flag{background:rgba(255,92,92,.18);color:#ff9a9a}
 .item.flagged{border-left:3px solid #ff5c5c}
 .flagline{color:#ff9a9a;font-size:13px}
@@ -448,6 +450,7 @@ tbody tr:hover td:nth-child(2){background:var(--chip)}
 <li><strong>Reject:</strong> type an optional note first; the runner sees it under My submissions.</li>
 <li><strong>Delete:</strong> removes it completely (tap twice to confirm).</li>
 </ul>
+<p><strong>🤖 Auto-drafted</strong> scores come from the podcast robot, which listens to each new MARMCast episode and drafts any race scores it hears as official scores. The blue note says which episode and roughly when in it. Check them against the episode, then tap <strong>Approve (official)</strong>, or delete one that's wrong. You can't edit a drafted score's numbers here: delete it and add the right one in <strong>Submit a score</strong>. You'll get an email each time the robot drafts something.</p>
 <p>A score marked <strong>New race</strong> came with a race that isn't on the site yet. Its <strong>Approve</strong> button stays grey until you add or link the race in <strong>Manage races</strong>; the score then comes back to the queue.</p>
 <h3>Managing races</h3>
 <p>Only admins can add or change races, so every race has one standard name. Everything happens in <strong>Manage races</strong>.</p>
@@ -631,7 +634,7 @@ function findSimilar(f, excludeId){
 }
 
 /* ---------- state & utils ---------- */
-const S = { sb:null, session:null, isAdmin:false, races:[], scores:[], mine:[], queue:[], requests:[], adminAll:[],
+const S = { sb:null, session:null, isAdmin:false, races:[], scores:[], mine:[], queue:[], requests:[], adminAll:[], notesFor:new Set(),
   src:"admin", sort:{k:"overall",dir:-1}, rates:{} };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -767,6 +770,13 @@ function normScore(o){
   if(o && o.vibes==null && o.thunderboxes!=null){ o.vibes=o.thunderboxes; o.vibes_note=o.thunderboxes_note; o._tb=true; }
   return o;
 }
+// Columns the ladder needs (no notes). Notes are fetched with fetchFull()/attachNotes() when a race or result is opened.
+const SCORE_COLS = "id,race_id,request_id,year,user_id,display_name,source,status,on_behalf,vibes,thunderboxes,scenery,swag,performance,created_at,reviewed_at,reviewed_by";
+function attachNotes(rows){   // copy full rows (with notes) onto the score objects already in memory
+  const by=new Map((rows||[]).map(x=>[x.id,x]));
+  [S.scores,S.adminAll,S.queue,S.mine].forEach(list=>list.forEach(o=>{ const f=by.get(o.id); if(f){ delete o._tb; Object.assign(o,f); normScore(o); o._full=true; } }));
+}
+async function fetchFull(query){ const {data,error}=await query; if(error){ toast("Couldn't load the notes: "+error.message); return false; } attachNotes(data); return true; }
 const catName = (c,o) => c.k==="vibes" && o?._tb ? "Thunderboxes "+TB : c.s;
 const tbMark = on => on ? ` <span class="tbm" title="${TB_TIP}">${TB}</span>` : "";
 function aggregate(list){
@@ -852,8 +862,9 @@ function reviewHtml(o){
     ${CATS.map(c=>`<div class="cat">${catName(c,o)}: <b>${o[c.k]}</b>${o[c.k+"_note"]?` · <i>${esc(o[c.k+"_note"])}</i>`:""}</div>`).join("")}
   </div>`;
 }
-function openRace(id){
+async function openRace(id){
   const r=raceById(id); if(!r) return;
+  if(!S.notesFor.has(id) && await fetchFull(S.sb.from("scores").select("*").eq("race_id",id).eq("status","approved"))) S.notesFor.add(id);
   const list = included().filter(o=>o.race_id===id).sort((a,b)=>(b.year-a.year)||(new Date(b.created_at)-new Date(a.created_at)));
   const a=aggregate(list), years=[...new Set(list.map(o=>o.year))].sort((x,y)=>y-x), web=safeUrl(r.website);
   openModal(`<h2>${esc(r.name)}</h2>
@@ -1009,15 +1020,18 @@ function renderQueue(){
     const rq = !p.race_id ? S.requests.find(x=>x.id===p.request_id) : null;
     const off=aggregate(S.scores.filter(o=>o.race_id===p.race_id && o.source==="admin"));
     if(off.n){ const far=CATS.filter(c=>c.k!=="performance" && !(c.k==="vibes"&&(off.vibesTb||p._tb)) && off.cats[c.k]!=null && Math.abs(p[c.k]-off.cats[c.k])>=2); if(far.length>=2) warns.push(`2+ points from official average on: ${far.map(c=>c.s).join(", ")}`); }
-    else warns.push("No official scores yet to compare against");
+    else if(!p.auto_episode) warns.push("No official scores yet to compare against");
     const flags=[...scoreFlags(p), ...(rq?textFlags([["race name",rq.name],["race town",rq.city],["organiser",rq.organiser],["race note",rq.note]]):[])];
     return `<div class="item${flags.length?" flagged":""}" data-id="${esc(p.id)}">
-      <div class="flex"><b>${esc(r?raceLabel(r):(rq?raceLabel(rq):"Unknown race"))}</b>${flags.length?`<span class="pill flag">Check this</span>`:""}${isNew(new Date(p.created_at).getTime())?`<span class="pill new">New</span>`:""}${rq?`<span class="pill pending">New race</span>`:""}<span class="muted">${p.year} · ${esc(p.display_name||"Runner")}</span></div>
+      <div class="flex"><b>${esc(r?raceLabel(r):(rq?raceLabel(rq):"Unknown race"))}</b>${flags.length?`<span class="pill flag">Check this</span>`:""}${isNew(new Date(p.created_at).getTime())?`<span class="pill new">New</span>`:""}${rq?`<span class="pill pending">New race</span>`:""}${p.auto_episode?`<span class="pill auto">🤖 Auto-drafted</span>`:""}<span class="muted">${p.year} · ${esc(p.display_name||"Runner")}</span></div>
+      ${p.auto_episode?`<div class="autonote">${esc(p.auto_note||"Drafted by the podcast robot.")} Check the scores against the episode, then approve, fix or delete.</div>`:""}
       ${rq?`<div class="similar">This score came with a new race. <button class="linkbtn" data-goraces>Add or link the race in Manage races</button> first. The score then comes back here to approve.</div>`:""}
       ${CATS.map(c=>`<div class="muted" style="margin:2px 0">${catName(c,p)}: <b>${p[c.k]}</b>${p[c.k+"_note"]?` · ${esc(p[c.k+"_note"])}`:""}</div>`).join("")}
       <ul class="checks">${flags.map(f=>`<li class="flagline"><span class="i bad">✕</span>${esc(f)}</li>`).join("")}${warns.length?warns.map(w=>`<li><span class="i wa">!</span>${esc(w)}</li>`).join(""):`<li><span class="i ok">✓</span>No warnings</li>`}</ul>
       <input class="reason" placeholder="Note to submitter if rejecting (optional)" style="margin:6px 0">
-      <div class="flex"><button class="btn sm" data-act="approve" ${rq?"disabled":""}>Approve</button><button class="btn ghost sm" data-act="approveoff" ${rq?"disabled":""}>Approve as official</button><button class="btn bad sm" data-act="reject">Reject</button><button class="btn ghost sm" data-act="delete">Delete</button></div>
+      <div class="flex">${p.source==="admin"
+        ? `<button class="btn sm" data-act="approve" ${rq?"disabled":""}>Approve (official)</button>`
+        : `<button class="btn sm" data-act="approve" ${rq?"disabled":""}>Approve</button><button class="btn ghost sm" data-act="approveoff" ${rq?"disabled":""}>Approve as official</button>`}<button class="btn bad sm" data-act="reject">Reject</button><button class="btn ghost sm" data-act="delete">Delete</button></div>
     </div>`;
   }).join("") : `<div class="empty">Nothing waiting for review.</div>`;
 }
@@ -1306,9 +1320,10 @@ $("resultsList").addEventListener("click",e=>{
 });
 
 /* ---------- admin: full details of one result ---------- */
-function openResult(id, mineView){
+async function openResult(id, mineView){
   const adminView = S.isAdmin && !mineView;
   const o=(adminView ? (S.adminAll.find(x=>x.id===id) || S.queue.find(x=>x.id===id)) : null) || S.mine.find(x=>x.id===id); if(!o) return;
+  if(!o._full) await fetchFull(S.sb.from("scores").select("*").eq("id",id));
   const r=raceById(o.race_id), a=aggregate([o]);
   const who=o.display_name||(o.source==="admin"?"Admin":"Runner");
   const kind = adminView
@@ -1324,6 +1339,7 @@ function openResult(id, mineView){
     ["Submitted", fmtWhen(new Date(o.created_at).getTime())],
     o.status!=="pending" && o.reviewed_at ? [o.status==="rejected"?(adminView?"Rejected":"Reviewed"):"Published", fmtWhen(new Date(o.reviewed_at).getTime())+(by?` by ${by}`:"")] : null,
     o.reject_reason ? [adminView?"Rejection note":"Note from the admins", esc(o.reject_reason)] : null,
+    adminView && o.auto_episode ? ["Drafted by", "🤖 Podcast robot. "+esc(o.auto_note||"")] : null,
     !adminView && o.status==="pending" ? ["What happens next", newRace ? "An admin will add your race to the ladder, then review your score." : "An admin will review your score. Once approved it appears when people include verified public scores."] : null
   ].filter(Boolean);
   openModal(`<div class="flex" style="margin-bottom:6px"><span class="pill ${pill}">${kind}</span>${isNew(pubTime(o))?`<span class="pill new">New</span>`:""}</div>
@@ -1442,18 +1458,20 @@ async function refreshRole(){
   S.isAdmin = S.realAdmin && !S.preview;
 }
 async function loadAll(){
-  const [r,s]=await Promise.all([ S.sb.from("races").select("*").order("name"), S.sb.from("scores").select("*").eq("status","approved") ]);
+  // Download saving: the ladder only needs the numbers, so notes are left out here and
+  // fetched for one race at a time when someone opens it (notes are most of the data).
+  const [r,s]=await Promise.all([ S.sb.from("races").select("*").order("name"), S.sb.from("scores").select(SCORE_COLS).eq("status","approved") ]);
   if(r.error||s.error){ const e=r.error||s.error; console.error(e);
     status("Couldn’t load race data. Supabase said: "+(e.message||e.code||"no reply")+(e.code?` (${e.code})`:"")+". If the database was paused, try again in a minute."); return; }
-  status(""); S.races=r.data; S.scores=(s.data||[]).map(normScore);
-  S.mine = uid() ? ((await S.sb.from("scores").select("*, race_requests(name)").eq("user_id",uid()).order("created_at",{ascending:false})).data||[]).map(normScore) : [];
+  status(""); S.races=r.data; S.scores=(s.data||[]).map(normScore); S.notesFor=new Set();
+  S.mine = uid() ? ((await S.sb.from("scores").select("*, race_requests(name)").eq("user_id",uid()).order("created_at",{ascending:false})).data||[]).map(o=>({...normScore(o),_full:true})) : [];
   if(S.isAdmin){
     const [qq,aa,rq]=await Promise.all([
       S.sb.from("scores").select("*").eq("status","pending").order("created_at"),
-      S.sb.from("scores").select("*").neq("status","pending"),
+      S.sb.from("scores").select(SCORE_COLS).neq("status","pending"),
       S.sb.from("race_requests").select("*").order("created_at")
     ]);
-    S.queue=(qq.data||[]).map(normScore); S.adminAll=(aa.data||[]).map(normScore); S.requests=rq.data||[];
+    S.queue=(qq.data||[]).map(o=>({...normScore(o),_full:true})); S.adminAll=(aa.data||[]).map(normScore); S.requests=rq.data||[];
     const fb=await S.sb.from("feedback").select("*").order("created_at",{ascending:false}).limit(500);
     S.feedback=fb.error?null:(fb.data||[]);   // null = feedback.sql not run yet
     if(S.prefs===undefined){ const {data}=await S.sb.from("admin_prefs").select("*").eq("user_id",uid()).maybeSingle(); S.prefs=data||null; }
