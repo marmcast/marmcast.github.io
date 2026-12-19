@@ -206,6 +206,8 @@ table.dtl th{color:var(--muted);font-weight:600;width:130px;cursor:default}
 .summary div{margin:4px 0}
 .summary .x{position:absolute;top:8px;right:10px;background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer}
 .pill.new{background:var(--brand2);color:#061006}
+.parknote{background:rgba(96,165,250,.12);border:1px solid rgba(96,165,250,.45);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+.pill.park{background:rgba(96,165,250,.18);color:#60a5fa}
 .pill.auto{background:rgba(96,165,250,.18);color:#93c5fd}
 .autonote{background:#111c2b;border:1px solid #1e3a5f;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13px;color:#cfe1ff}
 .pill.flag{background:rgba(255,92,92,.18);color:#ff9a9a}
@@ -228,6 +230,7 @@ tbody tr:hover td:nth-child(2){background:var(--chip)}
   <div class="tag">Community scores for running events, so you know before you enter</div>
   <nav id="nav">
     <button data-tab="races" class="on">Ladder</button>
+    <button data-tab="parkruns" id="parkTab" hidden>parkrun ladder</button>
     <button data-tab="submit">Submit a score</button>
     <button data-tab="mine">My submissions</button>
     <button data-tab="review" class="adminOnly" hidden>Review queue <span id="qcount"></span></button>
@@ -244,6 +247,7 @@ tbody tr:hover td:nth-child(2){background:var(--chip)}
 
   <!-- LADDER -->
   <section id="tab-races">
+    <div class="parknote" id="parkNote" hidden><b>parkrun ladder: admin preview.</b> Only admins can see this tab and its scores. Café replaces Swag Bag for parkruns. Add parkruns in <b>Manage races</b> (tick “This is a parkrun”), then score them in <b>Submit a score</b>.</div>
     <div class="controls">
       <div class="seg" id="srcSeg">
         <button data-src="admin" class="on">Official only</button>
@@ -538,6 +542,14 @@ tbody tr:hover td:nth-child(2){background:var(--chip)}
 <li><strong>Keep your password private.</strong> Each admin should have their own login; don't share one.</li>
 <li><strong>Something not right?</strong> Contact the site owner. Most fixes are quick.</li>
 </ul>
+<h3>parkrun ladder (admin preview)</h3>
+<p>The <strong>parkrun ladder</strong> tab is only visible to admins for now. The database hides parkruns and their scores from everyone else, including on the main Ladder and in Submit a score.</p>
+<ul>
+<li>Add a parkrun in <strong>Manage races</strong> and tick <strong>This is a parkrun</strong> (it sets the distance to 5K). You can tick it on an existing race with <strong>Edit</strong>.</li>
+<li>Score it in <strong>Submit a score</strong> as usual. For parkruns the categories are Vibes, Scenery, <strong>Café</strong> and Performance.</li>
+<li>Every UK parkrun has been loaded from parkrun's events list, with a link to its parkrun page and a <strong>Map</strong> link. Terrain is set to Mixed for all of them, so <strong>Edit</strong> it when you know better.</li>
+<li>When everyone's happy, it can be released to the public with one switch in Supabase.</li>
+</ul>
 <!-- GUIDE END -->
     </div>
   </section>
@@ -567,10 +579,18 @@ const ICON_PATHS = {
   vibes:'<path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"/><path d="M18.5 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/><path d="M5.5 15.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/>',
   scenery:'<path d="M2 20l6.2-9.2 4 5.4 3.1-4.2L22 20z"/><circle cx="17.2" cy="5.8" r="2.3"/>',
   swag:'<path d="M8 2.5l3.2 7.3M16 2.5l-3.2 7.3"/><circle cx="12" cy="15.3" r="5.6"/><path d="M12 12.6l.85 1.75 1.9.25-1.4 1.3.36 1.9-1.71-.92-1.71.92.36-1.9-1.4-1.3 1.9-.25z"/>',
+  cafe:'<path d="M4 9h12v5.5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z"/><path d="M16 10.5h1.6a2.4 2.4 0 0 1 0 4.8H16"/><path d="M8 3.5c-.8 1 .8 2 0 3M12 3.5c-.8 1 .8 2 0 3"/><path d="M3 21h14"/>',
   performance:'<circle cx="12" cy="14" r="7.2"/><path d="M12 14v-3.8M9.8 2.8h4.4M12 2.8v4M18.6 7.4l1.6-1.6"/>'
 };
 const icon = (k, cls="ic") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[k]||""}</svg>`;
-function radar(a){
+/* parkruns: same four slots, but the Swag Bag slot holds the Café score */
+const CAFE = {s:"Café", d:"Post-run coffee and cake"};
+const isPark = r => r?.kind==="parkrun";
+const parkOf = o => isPark(raceById(o?.race_id));
+const catTitle = (c, park) => c.k==="swag" && park ? CAFE.s : c.s;
+const catDesc  = (c, park) => c.k==="swag" && park ? CAFE.d : c.d;
+const catIc    = (c, park) => c.k==="swag" && park ? "cafe" : c.k;
+function radar(a, park){
   const cx=85, cy=85, R=56, n=CATS.length;
   const pt=(i,v)=>{ const t=-Math.PI/2+i*2*Math.PI/n; return [cx+Math.cos(t)*R*v/5, cy+Math.sin(t)*R*v/5]; };
   const poly=v=>CATS.map((c,i)=>pt(i,typeof v==="function"?v(c):v).map(x=>x.toFixed(1)).join(",")).join(" ");
@@ -578,7 +598,7 @@ function radar(a){
   const axes=CATS.map((c,i)=>{ const [x,y]=pt(i,5); return `<line class="grid" x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/>`; }).join("");
   const has=CATS.some(c=>a.cats[c.k]!=null);
   const shape=has?`<polygon class="shape" points="${poly(c=>a.cats[c.k]??0)}"/>`:"";
-  const labels=CATS.map((c,i)=>{ const [x,y]=pt(i,6.35); return `<svg x="${(x-10).toFixed(1)}" y="${(y-10).toFixed(1)}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><title>${c.s}</title>${ICON_PATHS[c.k]}</svg>`; }).join("");
+  const labels=CATS.map((c,i)=>{ const [x,y]=pt(i,6.35); return `<svg x="${(x-10).toFixed(1)}" y="${(y-10).toFixed(1)}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><title>${catTitle(c,park)}</title>${ICON_PATHS[catIc(c,park)]}</svg>`; }).join("");
   return `<svg class="radar" viewBox="0 0 170 170" role="img" aria-label="Score shape across categories">${rings}${axes}${shape}${labels}</svg>`;
 }
 const DISTANCES = ["5K","10K","10 mile","Half marathon","Marathon","Ultra","Other"];
@@ -671,6 +691,7 @@ function raceFormHtml(p, f={}, opts={}){
     <div><label>Distance</label><select id="${p}Dist">${DISTANCES.map(d=>`<option${d===f.distance?" selected":""}>${d}</option>`).join("")}</select></div>
     <div><label>Town / city</label><input id="${p}City" maxlength="80" value="${esc(f.city||"")}"></div>
     <div><label>Country</label><select id="${p}Country">${countryOptions(f.country||"")}</select></div>
+    ${opts.terrain?`<div><label class="flex" style="gap:6px;margin-top:22px"><input type="checkbox" id="${p}Park" style="width:auto"${isPark(f)?" checked":""}> This is a parkrun <span class="muted">(admin preview)</span></label></div>`:""}
     ${opts.terrain?`<div><label>Terrain</label><select id="${p}Terrain">${["Road","Trail","Mixed","Fell"].map(t=>`<option${t===f.terrain?" selected":""}>${t}</option>`).join("")}</select></div>`:""}
     <div><label>Organiser <span class="muted">(optional, e.g. RunThrough)</span></label><input id="${p}Org" maxlength="80" value="${esc(f.organiser||"")}"></div>
     <div><label>Official website <span class="muted">(optional, helps spot duplicates)</span></label><input id="${p}Web" value="${esc(f.website||"")}" placeholder="https://"></div>
@@ -682,7 +703,7 @@ function raceFormHtml(p, f={}, opts={}){
 function readRaceForm(p){
   const v=id=>$(p+id)?.value.trim()||"";
   return { organiser:v("Org")||null, name:v("Name"), distance:v("Dist"), city:v("City"), country:v("Country"), terrain:v("Terrain")||"Road",
-    website:safeUrl(v("Web")), aliases: $(p+"Alias") ? v("Alias").split(",").map(x=>x.trim()).filter(Boolean).slice(0,20) : undefined, note:v("Note")||null };
+    website:safeUrl(v("Web")), kind: $(p+"Park") ? ($(p+"Park").checked?"parkrun":"race") : undefined, aliases: $(p+"Alias") ? v("Alias").split(",").map(x=>x.trim()).filter(Boolean).slice(0,20) : undefined, note:v("Note")||null };
 }
 function bindSimilar(p, excludeId, onPick){
   const run=()=>{
@@ -695,6 +716,7 @@ function bindSimilar(p, excludeId, onPick){
     if(onPick) box.querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>onPick.fn(b.dataset.pick));
   };
   ["Name","City","Country","Dist","Web","Org"].forEach(id=>$(p+id)?.addEventListener("input",run));
+  $(p+"Park")?.addEventListener("change",()=>{ if($(p+"Park").checked) $(p+"Dist").value="5K"; });
   run();
 }
 function validRace(f){
@@ -712,8 +734,10 @@ function dbRaceError(error){
 /* ---------- tabs ---------- */
 $("nav").addEventListener("click",e=>{ const b=e.target.closest("button[data-tab]"); if(b) showTab(b.dataset.tab); });
 function showTab(t){
+  S.park = t==="parkruns";   // the parkrun ladder reuses the Ladder screen
+  const sec = S.park ? "races" : t;
   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
-  document.querySelectorAll("main section").forEach(s=>s.hidden = s.id!=="tab-"+t);
+  document.querySelectorAll("main section").forEach(s=>s.hidden = s.id!=="tab-"+sec);
   render();
 }
 
@@ -723,7 +747,7 @@ YEARS.forEach(y=>{ $("fYear").add(new Option(y,y)); $("sYear").add(new Option(y,
 $("srcSeg").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; S.src=b.dataset.src; [...$("srcSeg").children].forEach(x=>x.classList.toggle("on",x===b)); renderTable(); });
 ["q","fDist","fYear","fCountry"].forEach(id=>$(id).addEventListener("input",renderTable));
 $("fRunner").addEventListener("input",()=>{ S.runner=$("fRunner").value; renderTable(); });
-$("sRates").innerHTML = CATS.map(c=>`<div class="rate"><div class="top"><div class="lbl">${icon(c.k)}<span>${c.s}<small>${c.d}</small></span></div>
+$("sRates").innerHTML = CATS.map(c=>`<div class="rate"><div class="top"><div class="lbl"><span class="cic" data-k="${c.k}">${icon(c.k)}</span><span><span class="ct" data-k="${c.k}">${c.s}</span><small class="cd" data-k="${c.k}">${c.d}</small></span></div>
   <div class="dots" data-k="${c.k}">${[0,1,2,3,4,5].map(n=>`<button type="button" data-n="${n}"${n===0?' class="zero" hidden title="Only for official scores"':""}>${n}</button>`).join("")}</div></div>
   <input id="note-${c.k}" maxlength="500" placeholder="Notes on ${c.s.toLowerCase()} (optional)"></div>`).join("");
 $("sRates").addEventListener("click",e=>{ const b=e.target.closest("button[data-n]"); if(!b) return;
@@ -777,7 +801,7 @@ function attachNotes(rows){   // copy full rows (with notes) onto the score obje
   [S.scores,S.adminAll,S.queue,S.mine].forEach(list=>list.forEach(o=>{ const f=by.get(o.id); if(f){ delete o._tb; Object.assign(o,f); normScore(o); o._full=true; } }));
 }
 async function fetchFull(query){ const {data,error}=await query; if(error){ toast("Couldn't load the notes: "+error.message); return false; } attachNotes(data); return true; }
-const catName = (c,o) => c.k==="vibes" && o?._tb ? "Thunderboxes "+TB : c.s;
+const catName = (c,o) => c.k==="vibes" && o?._tb ? "Thunderboxes "+TB : catTitle(c, parkOf(o));
 const tbMark = on => on ? ` <span class="tbm" title="${TB_TIP}">${TB}</span>` : "";
 function aggregate(list){
   const out={n:list.length, cats:{}};
@@ -796,7 +820,9 @@ function aggregate(list){
 function renderTable(){
   const q=$("q").value.trim(), dist=$("fDist").value, yr=$("fYear").value, ctry=$("fCountry").value;
   const scores = included().filter(o=>!yr || String(o.year)===yr);
-  const rows = S.races.filter(r=>raceMatches(r,q) && (!dist || r.distance===dist) && (!ctry || r.country===ctry))
+  const pool = S.races.filter(r=>isPark(r)===!!S.park);
+  $("parkNote").hidden = !S.park || S.parkPublic; $("fDist").hidden = !!S.park;
+  const rows = pool.filter(r=>raceMatches(r,q) && (S.park || !dist || r.distance===dist) && (!ctry || r.country===ctry))
     .map(r=>{ const list=scores.filter(o=>o.race_id===r.id); return {r, a:aggregate(list), list}; })
     .filter(x=>x.a.n>0);   // only races that have scores in this view
   // Rank: position among every scored race in this view (Official / + Verified, and year), by the
@@ -805,8 +831,8 @@ function renderTable(){
   const r1 = v => Math.round(v*10)/10;
   const rk = ["overall","n",...CATS.map(c=>c.k)].includes(S.sort.k) ? S.sort.k : "overall";
   const metric = a => rk==="overall" ? a.overall : rk==="n" ? a.n : (a.cats[rk] ?? -1);
-  S.rankBy = rk==="overall" ? "Overall" : rk==="n" ? "Runners" : CATS.find(c=>c.k===rk).s;
-  const ranked = S.races.map(r=>({id:r.id, a:aggregate(scores.filter(o=>o.race_id===r.id))})).filter(x=>x.a.n>0)
+  S.rankBy = rk==="overall" ? "Overall" : rk==="n" ? "Runners" : catTitle(CATS.find(c=>c.k===rk), S.park);
+  const ranked = pool.map(r=>({id:r.id, a:aggregate(scores.filter(o=>o.race_id===r.id))})).filter(x=>x.a.n>0)
     .sort((x,y)=>metric(y.a)-metric(x.a));
   const rankOf = {};
   ranked.forEach((x,i)=>{ rankOf[x.id] = (i>0 && r1(metric(x.a))===r1(metric(ranked[i-1].a))) ? rankOf[ranked[i-1].id] : i+1; });
@@ -822,23 +848,24 @@ function renderTable(){
     return dir*(vx-vy);
   });
   const ar = kk => S.sort.k===kk ? (S.sort.dir<0?" ▼":" ▲") : "";
-  $("tbl").tHead.innerHTML = `<tr><th data-k="rank" class="rankcol">${icon("rank")}Rank${ar("rank")}<div style="font-weight:400;font-size:11px;opacity:.75">${S.rankBy==="Overall"?"":"by "+S.rankBy}</div></th><th data-k="name">${icon("race")}Race${ar("name")}</th>${CATS.map(c=>`<th data-k="${c.k}">${icon(c.k)}${c.s}${ar(c.k)}</th>`).join("")}<th data-k="n">${icon("count")}Runners${ar("n")}</th><th data-k="overall">${icon("overall")}Overall <span style="font-weight:400;opacity:.7">/${MAXT}</span>${ar("overall")}</th></tr>`;
+  $("tbl").tHead.innerHTML = `<tr><th data-k="rank" class="rankcol">${icon("rank")}Rank${ar("rank")}<div style="font-weight:400;font-size:11px;opacity:.75">${S.rankBy==="Overall"?"":"by "+S.rankBy}</div></th><th data-k="name">${icon("race")}Race${ar("name")}</th>${CATS.map(c=>`<th data-k="${c.k}">${icon(catIc(c,S.park))}${catTitle(c,S.park)}${ar(c.k)}</th>`).join("")}<th data-k="n">${icon("count")}Runners${ar("n")}</th><th data-k="overall">${icon("overall")}Overall <span style="font-weight:400;opacity:.7">/${MAXT}</span>${ar("overall")}</th></tr>`;
   $("tbNote").hidden = !rows.some(x=>x.a.vibesTb);
   const tb=$("tbl").tBodies[0], span=CATS.length+4;
-  if(!S.races.length) tb.innerHTML=`<tr><td colspan="${span}" class="empty">${S.sb?"No races yet.":"Loading…"}</td></tr>`;
+  if(S.park && !rows.length) tb.innerHTML=`<tr><td colspan="${span}" class="empty">${(q||yr||ctry) ? "No scored parkruns match those filters." : "No parkrun scores yet. Add a parkrun in <b>Manage races</b>, then score it."}</td></tr>`;
+  else if(!S.races.length) tb.innerHTML=`<tr><td colspan="${span}" class="empty">${S.sb?"No races yet.":"Loading…"}</td></tr>`;
   else if(!rows.length) tb.innerHTML=`<tr><td colspan="${span}" class="empty">${(q||dist||yr||ctry) ? "No scored races match those filters." : "No scores yet. Be the first: tap <b>Submit a score</b>."}</td></tr>`;
   else tb.innerHTML = rows.map(({r,a,rank,list})=>`<tr data-id="${esc(r.id)}"><td class="rankcol"><span class="rank r${rank}">${rank}</span></td>
       <td><div class="rname">${esc(r.name)}</div><div class="muted">${place(r)} · ${esc(r.distance)} · ${esc(r.terrain)}${r.organiser?` · ${esc(r.organiser)}`:""}</div><div class="whos">${whoChips(list)}</div></td>
       ${CATS.map(c=>`<td><span class="sc" style="${heat(a.cats[c.k])}">${fmt(a.cats[c.k])}</span>${tbMark(c.k==="vibes"&&a.vibesTb)}</td>`).join("")}
       <td>${a.n||"–"}</td>
       <td><span class="sc" style="font-size:14px;${heat(a.overall==null?null:a.overall/CATS.length)}">${fmtT(a.overall)}</span></td></tr>`).join("");
-  $("legend").textContent = S.runner==="Other"
+  $("legend").textContent = (S.park ? "parkrun ladder. " : "") + (S.runner==="Other"
     ? "Showing official scores from runners other than the hosts (e.g. guests). Ranks are among these races."
     : S.runner
     ? `Showing only races ${S.runner} has scored, using ${S.runner}'s own official scores (joint reviews count for both hosts). Ranks are among ${S.runner}'s races.`
     : S.src==="admin"
     ? "Showing official scores only. The name tags show which host ran each race. Switch to “+ Verified public” to include approved community scores."
-    : "Showing official scores plus public scores approved by an admin.";
+    : "Showing official scores plus public scores approved by an admin.");
   $("srcSeg").style.opacity = S.runner ? .4 : 1;
 }
 $("tbl").addEventListener("click",e=>{
@@ -867,14 +894,14 @@ async function openRace(id){
   if(!S.notesFor.has(id) && await fetchFull(S.sb.from("scores").select("*").eq("race_id",id).eq("status","approved"))) S.notesFor.add(id);
   const list = included().filter(o=>o.race_id===id).sort((a,b)=>(b.year-a.year)||(new Date(b.created_at)-new Date(a.created_at)));
   const a=aggregate(list), years=[...new Set(list.map(o=>o.year))].sort((x,y)=>y-x), web=safeUrl(r.website);
-  openModal(`<h2>${esc(r.name)}</h2>
-    <div class="muted">${place(r)} · ${esc(r.distance)} · ${esc(r.terrain)}${r.organiser?` · Organised by ${esc(r.organiser)}`:""}${web?` · <a href="${esc(web)}" target="_blank" rel="noopener">Website</a>`:""}</div>
+  openModal(`<h2>${esc(r.name)}${isPark(r)?` <span class="pill park">parkrun</span>`:""}</h2>
+    <div class="muted">${place(r)} · ${esc(r.distance)} · ${esc(r.terrain)}${r.organiser?` · Organised by ${esc(r.organiser)}`:""}${web?` · <a href="${esc(web)}" target="_blank" rel="noopener">Website</a>`:""}${typeof r.lat==="number"&&typeof r.lng==="number"?` · <a href="https://www.google.com/maps/search/?api=1&query=${r.lat},${r.lng}" target="_blank" rel="noopener">Map</a>`:""}</div>
     ${r.aliases?.length?`<div class="muted">Also known as: ${esc(r.aliases.join(", "))}</div>`:""}
     ${list.some(o=>o.source==="admin")?`<div class="whos" style="margin-top:6px"><span class="muted" style="margin-right:4px">Run by</span>${whoChips(list.filter(o=>o.source==="admin"))}</div>`:""}
     <div class="card" style="margin-top:12px">
       <div class="flex"><span class="sc" style="font-size:22px;${heat(a.overall==null?null:a.overall/CATS.length)}">${fmtT(a.overall)}</span>
       <span class="muted">out of ${MAXT}, from ${a.n} runner${a.n===1?"":"s"} (${S.src==="admin"?"official only":"official + verified public"})</span></div>
-      <div class="radarwrap">${radar(a)}<div class="bars">${CATS.map(c=>`<div class="bar"><span class="l">${icon(c.k)}${c.s}</span><span class="t"><span class="f" style="width:${a.cats[c.k]?(a.cats[c.k]/5)*100:0}%"></span></span><span class="v">${fmt(a.cats[c.k])}${tbMark(c.k==="vibes"&&a.vibesTb)}</span></div>`).join("")}</div></div>
+      <div class="radarwrap">${radar(a,isPark(r))}<div class="bars">${CATS.map(c=>`<div class="bar"><span class="l">${icon(catIc(c,isPark(r)))}${catTitle(c,isPark(r))}</span><span class="t"><span class="f" style="width:${a.cats[c.k]?(a.cats[c.k]/5)*100:0}%"></span></span><span class="v">${fmt(a.cats[c.k])}${tbMark(c.k==="vibes"&&a.vibesTb)}</span></div>`).join("")}</div></div>
       ${a.vibesTb?`<div class="muted" style="font-size:12px">${TB} Vibes not scored yet: showing the Thunderboxes score instead.</div>`:""}
     </div>
     ${years.length>1?`<div class="card"><h3 style="margin-top:0">Year on year</h3>${years.map(y=>{const ay=aggregate(list.filter(o=>o.year===y));return `<div class="bar"><span class="l">${y} <span class="muted">(${ay.n})</span></span><span class="t"><span class="f" style="width:${(ay.overall/MAXT)*100}%"></span></span><span class="v">${fmtT(ay.overall)}</span></div>`}).join("")}</div>`:""}
@@ -903,7 +930,7 @@ $("cancelNew").onclick=()=>setNewRace(false);
 $("newRaceBox").addEventListener("input",renderChecks);
 function renderRacePicker(){
   const cur=$("sRace").value, q=$("sFind").value.trim();
-  const list=[...S.races].filter(r=>raceMatches(r,q)).sort((a,b)=>a.name.localeCompare(b.name));
+  const list=[...S.races].filter(r=>raceMatches(r,q) && (!isPark(r) || S.isAdmin || S.parkPublic)).sort((a,b)=>a.name.localeCompare(b.name));
   $("sRace").innerHTML = `<option value="">${list.length?`Choose a race… (${list.length})`:"No matches. Try another spelling, or suggest it"}</option>` + list.map(r=>`<option value="${esc(r.id)}">${esc(raceLabel(r))}</option>`).join("");
   if(list.some(r=>r.id===cur)) $("sRace").value=cur;
   else if(list.length===1) $("sRace").value=list[0].id;
@@ -940,7 +967,15 @@ function checkSubmission(){
   }
   return {C, pass:C.every(c=>c.ok), raceId, year, nr};
 }
+function setSubmitLabels(){
+  const park=isPark(raceById($("sRace").value));
+  if(S.labelsPark===park) return; S.labelsPark=park;
+  CATS.forEach(c=>{ const q=sel=>document.querySelector(`#sRates ${sel}[data-k="${c.k}"]`);
+    q(".cic").innerHTML=icon(catIc(c,park)); q(".ct").textContent=catTitle(c,park); q(".cd").textContent=catDesc(c,park);
+    $("note-"+c.k).placeholder=`Notes on ${catTitle(c,park).toLowerCase()} (optional)`; });
+}
 function renderChecks(){
+  setSubmitLabels();
   const {C,pass}=checkSubmission();
   // Only show problems that block submitting (all 1s/5s, already scored); everything else stays quiet
   $("sChecks").innerHTML=C.filter(c=>!c.ok && c.show).map(c=>`<div>${esc(c.msg)}</div>`).join("");
@@ -1019,7 +1054,7 @@ function renderQueue(){
     const r=raceById(p.race_id), vals=CATS.map(c=>p[c.k]), warns=[];
     const rq = !p.race_id ? S.requests.find(x=>x.id===p.request_id) : null;
     const off=aggregate(S.scores.filter(o=>o.race_id===p.race_id && o.source==="admin"));
-    if(off.n){ const far=CATS.filter(c=>c.k!=="performance" && !(c.k==="vibes"&&(off.vibesTb||p._tb)) && off.cats[c.k]!=null && Math.abs(p[c.k]-off.cats[c.k])>=2); if(far.length>=2) warns.push(`2+ points from official average on: ${far.map(c=>c.s).join(", ")}`); }
+    if(off.n){ const far=CATS.filter(c=>c.k!=="performance" && !(c.k==="vibes"&&(off.vibesTb||p._tb)) && off.cats[c.k]!=null && Math.abs(p[c.k]-off.cats[c.k])>=2); if(far.length>=2) warns.push(`2+ points from official average on: ${far.map(c=>catName(c,p)).join(", ")}`); }
     else if(!p.auto_episode) warns.push("No official scores yet to compare against");
     const flags=[...scoreFlags(p), ...(rq?textFlags([["race name",rq.name],["race town",rq.city],["organiser",rq.organiser],["race note",rq.note]]):[])];
     return `<div class="item${flags.length?" flagged":""}" data-id="${esc(p.id)}">
@@ -1073,7 +1108,7 @@ function editDraft(id){
     <label>First category</label>
     <div class="seg" id="eCat"><button type="button" data-c="vibes" class="${cat==="vibes"?"on":""}">Vibes</button><button type="button" data-c="thunderboxes" class="${cat==="thunderboxes"?"on":""}">Thunderboxes 🚽</button></div>
     <div class="muted" style="font-size:12px;margin-top:4px">Use Thunderboxes only if the score was for the toilets under the old category.</div>
-    <div id="eRates">${CATS.map(c=>`<div class="rate"><div class="top"><div class="lbl">${icon(c.k)}<span class="elbl" data-k="${c.k}">${c.k==="vibes"?catLabel():c.s}</span></div>
+    <div id="eRates">${CATS.map(c=>`<div class="rate"><div class="top"><div class="lbl">${icon(catIc(c,parkOf(o)))}<span class="elbl" data-k="${c.k}">${c.k==="vibes"?catLabel():catTitle(c,parkOf(o))}</span></div>
       <div class="dots" data-k="${c.k}">${[0,1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" class="${n===0?"zero ":""}${n===v[c.k]?"on":""}">${n}</button>`).join("")}</div></div>
       <input id="eN-${c.k}" maxlength="500" value="${esc(o[c.k+"_note"]||"")}" placeholder="Notes (optional)"></div>`).join("")}</div>
     <div id="eProb" class="probs"></div>
@@ -1110,7 +1145,7 @@ $("rBtn").onclick=async()=>{
   const f=readRaceForm("a"), err=validRace(f); if(err) return toast(err);
   if(findSimilar(f).some(h=>h.exact)) return toast("That race already exists");
   $("rBtn").disabled=true;
-  const {data,error}=await S.sb.from("races").insert({name:f.name, city:f.city, country:f.country, distance:f.distance, terrain:f.terrain, website:f.website, organiser:f.organiser, aliases:f.aliases||[]}).select("id").single();
+  const {data,error}=await S.sb.from("races").insert({name:f.name, city:f.city, country:f.country, distance:f.distance, terrain:f.terrain, website:f.website, organiser:f.organiser, aliases:f.aliases||[], kind:f.kind||"race"}).select("id").single();
   $("rBtn").disabled=false;
   if(error) return toast(dbRaceError(error));
   if(S.prefillRequest){
@@ -1163,7 +1198,7 @@ function renderRaceAdmin(){
   const q=$("raceFilter").value.trim();
   const list=S.races.filter(r=>raceMatches(r,q));
   const counts={}; S.adminAll.concat(S.queue).forEach(o=>counts[o.race_id]=(counts[o.race_id]||0)+1);
-  $("raceAdminList").innerHTML = list.length ? list.map(r=>`<div class="row"><div class="grow"><b>${esc(r.name)}</b> <span class="muted">· ${esc(r.distance)} · ${place(r)} · ${counts[r.id]||0} scores</span>
+  $("raceAdminList").innerHTML = list.length ? list.map(r=>`<div class="row"><div class="grow"><b>${esc(r.name)}</b>${isPark(r)?` <span class="pill park">parkrun</span>`:""} <span class="muted">· ${esc(r.distance)} · ${place(r)} · ${counts[r.id]||0} scores</span>
       ${r.aliases?.length?`<div class="muted">aka ${esc(r.aliases.join(", "))}</div>`:""}</div>
       <button class="btn ghost sm" data-edit="${esc(r.id)}">Edit</button><button class="btn ghost sm" data-merge="${esc(r.id)}">Merge</button><button class="btn ghost sm" data-delrace="${esc(r.id)}">Delete</button></div>`).join("")
     : `<div class="muted" style="padding:8px 0">${S.races.length?"No matches.":"None yet."}</div>`;
@@ -1186,7 +1221,7 @@ function editRace(id){
   $("eGo").onclick=async()=>{
     const f=readRaceForm("e"), err=validRace(f); if(err) return toast(err);
     $("eGo").disabled=true;
-    const {error}=await S.sb.from("races").update({name:f.name, city:f.city, country:f.country, distance:f.distance, terrain:f.terrain, website:f.website, organiser:f.organiser, aliases:f.aliases||[]}).eq("id",id);
+    const {error}=await S.sb.from("races").update({name:f.name, city:f.city, country:f.country, distance:f.distance, terrain:f.terrain, website:f.website, organiser:f.organiser, aliases:f.aliases||[], kind:f.kind||"race"}).eq("id",id);
     $("eGo").disabled=false;
     if(error) return toast(dbRaceError(error));
     closeModal(); toast("Race updated"); loadAll();
@@ -1403,7 +1438,7 @@ async function openResult(id, mineView){
     <div class="muted">${r?`${place(r)} · ${esc(r.distance)} · ${esc(r.terrain)}${r.organiser?` · ${esc(r.organiser)}`:""}`:newRace?"New race, waiting to be added":""}</div>
     <div class="card" style="margin-top:12px">
       <div class="flex"><span class="sc" style="font-size:22px;${heat(a.overall/CATS.length)}">${fmtT(a.overall)}</span><span class="muted">out of ${MAXT}</span></div>
-      <div class="radarwrap">${radar(a)}<div class="bars">
+      <div class="radarwrap">${radar(a,parkOf(o))}<div class="bars">
         ${CATS.map(c=>`<div class="bar"><span class="l">${icon(c.k)}${catName(c,o)}</span><span class="t"><span class="f" style="width:${(o[c.k]/5)*100}%"></span></span><span class="v">${o[c.k]}</span></div>
           ${o[c.k+"_note"]?`<div class="resnote">“${esc(o[c.k+"_note"])}”</div>`:""}`).join("")}
       </div></div>
@@ -1499,6 +1534,8 @@ function render(){
     ? "You’re an admin, so this score is published straight away."
     : "No account needed. Your score goes to an admin for review, then appears when people include verified public scores.";
   document.querySelectorAll(".adminOnly").forEach(b=>b.hidden=!S.isAdmin);
+  $("parkTab").hidden = !(S.isAdmin || S.parkPublic);
+  if(S.park && $("parkTab").hidden){ showTab("races"); return; }
   $("previewLink").hidden = !S.realAdmin || !!S.preview;
   $("notifyLink").hidden = !S.realAdmin || !!S.preview;
   $("adminLink").textContent = S.realAdmin ? "Sign out (admin)" : "Admin sign in";
@@ -1519,6 +1556,8 @@ async function loadAll(){
   const [r,s]=await Promise.all([ S.sb.from("races").select("*").order("name"), S.sb.from("scores").select(SCORE_COLS).eq("status","approved") ]);
   if(r.error||s.error){ const e=r.error||s.error; console.error(e);
     status("Couldn’t load race data. Supabase said: "+(e.message||e.code||"no reply")+(e.code?` (${e.code})`:"")+". If the database was paused, try again in a minute."); return; }
+  const ps=await S.sb.from("app_settings").select("parkrun_public").eq("id",1).maybeSingle();
+  S.parkPublic = !ps.error && ps.data?.parkrun_public===true;   // false until parkrun_preview.sql is run and switched on
   status(""); S.races=r.data; S.scores=(s.data||[]).map(normScore); S.notesFor=new Set();
   S.mine = uid() ? ((await S.sb.from("scores").select("*, race_requests(name)").eq("user_id",uid()).order("created_at",{ascending:false})).data||[]).map(o=>({...normScore(o),_full:true})) : [];
   if(S.isAdmin){
