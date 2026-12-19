@@ -450,7 +450,7 @@ tbody tr:hover td:nth-child(2){background:var(--chip)}
 <li><strong>Reject:</strong> type an optional note first; the runner sees it under My submissions.</li>
 <li><strong>Delete:</strong> removes it completely (tap twice to confirm).</li>
 </ul>
-<p><strong>🤖 Auto-drafted</strong> scores come from the podcast robot, which listens to each new MARMCast episode and drafts any race scores it hears as official scores. The blue note says which episode and roughly when in it. Check them against the episode, then tap <strong>Approve (official)</strong>, or delete one that's wrong. You can't edit a drafted score's numbers here: delete it and add the right one in <strong>Submit a score</strong>. You'll get an email each time the robot drafts something.</p>
+<p><strong>🤖 MARMBot</strong> scores come from MARMBot, the podcast robot, which listens to each new MARMCast episode and drafts any race scores it hears as official scores. The blue note says which episode and roughly when in it. Check them against the episode, then tap <strong>Approve (official)</strong>, or delete one that's wrong. You can't edit a drafted score's numbers here: delete it and add the right one in <strong>Submit a score</strong>. You'll get an email each time MARMBot drafts something.</p>
 <p>A score marked <strong>New race</strong> came with a race that isn't on the site yet. Its <strong>Approve</strong> button stays grey until you add or link the race in <strong>Manage races</strong>; the score then comes back to the queue.</p>
 <h3>Managing races</h3>
 <p>Only admins can add or change races, so every race has one standard name. Everything happens in <strong>Manage races</strong>.</p>
@@ -1023,8 +1023,8 @@ function renderQueue(){
     else if(!p.auto_episode) warns.push("No official scores yet to compare against");
     const flags=[...scoreFlags(p), ...(rq?textFlags([["race name",rq.name],["race town",rq.city],["organiser",rq.organiser],["race note",rq.note]]):[])];
     return `<div class="item${flags.length?" flagged":""}" data-id="${esc(p.id)}">
-      <div class="flex"><b>${esc(r?raceLabel(r):(rq?raceLabel(rq):"Unknown race"))}</b>${flags.length?`<span class="pill flag">Check this</span>`:""}${isNew(new Date(p.created_at).getTime())?`<span class="pill new">New</span>`:""}${rq?`<span class="pill pending">New race</span>`:""}${p.auto_episode?`<span class="pill auto">🤖 Auto-drafted</span>`:""}<span class="muted">${p.year} · ${esc(p.display_name||"Runner")}</span></div>
-      ${p.auto_episode?`<div class="autonote">${esc(p.auto_note||"Drafted by the podcast robot.")} Check the scores against the episode, then approve, fix or delete.</div>`:""}
+      <div class="flex"><b>${esc(r?raceLabel(r):(rq?raceLabel(rq):"Unknown race"))}</b>${flags.length?`<span class="pill flag">Check this</span>`:""}${isNew(new Date(p.created_at).getTime())?`<span class="pill new">New</span>`:""}${rq?`<span class="pill pending">New race</span>`:""}${p.auto_episode?`<span class="pill auto">🤖 MARMBot draft</span>`:""}<span class="muted">${p.year} · ${esc(p.display_name||"Runner")}</span></div>
+      ${p.auto_episode?`<div class="autonote">${esc(p.auto_note||"Drafted by MARMBot.")} Check the scores against the episode, then approve, fix or delete.</div>`:""}
       ${rq?`<div class="similar">This score came with a new race. <button class="linkbtn" data-goraces>Add or link the race in Manage races</button> first. The score then comes back here to approve.</div>`:""}
       ${CATS.map(c=>`<div class="muted" style="margin:2px 0">${catName(c,p)}: <b>${p[c.k]}</b>${p[c.k+"_note"]?` · ${esc(p[c.k+"_note"])}`:""}</div>`).join("")}
       <ul class="checks">${flags.map(f=>`<li class="flagline"><span class="i bad">✕</span>${esc(f)}</li>`).join("")}${warns.length?warns.map(w=>`<li><span class="i wa">!</span>${esc(w)}</li>`).join(""):`<li><span class="i ok">✓</span>No warnings</li>`}</ul>
@@ -1339,7 +1339,7 @@ async function openResult(id, mineView){
     ["Submitted", fmtWhen(new Date(o.created_at).getTime())],
     o.status!=="pending" && o.reviewed_at ? [o.status==="rejected"?(adminView?"Rejected":"Reviewed"):"Published", fmtWhen(new Date(o.reviewed_at).getTime())+(by?` by ${by}`:"")] : null,
     o.reject_reason ? [adminView?"Rejection note":"Note from the admins", esc(o.reject_reason)] : null,
-    adminView && o.auto_episode ? ["Drafted by", "🤖 Podcast robot. "+esc(o.auto_note||"")] : null,
+    adminView && o.auto_episode ? ["Drafted by", "🤖 MARMBot. "+esc(o.auto_note||"")] : null,
     !adminView && o.status==="pending" ? ["What happens next", newRace ? "An admin will add your race to the ladder, then review your score." : "An admin will review your score. Once approved it appears when people include verified public scores."] : null
   ].filter(Boolean);
   openModal(`<div class="flex" style="margin-bottom:6px"><span class="pill ${pill}">${kind}</span>${isNew(pubTime(o))?`<span class="pill new">New</span>`:""}</div>
