@@ -152,6 +152,14 @@ h2{font-family:Montserrat,Inter,sans-serif;font-weight:800;letter-spacing:0}
 @media(max-width:420px){.logo{width:84px;height:84px}h1{font-size:24px}}
 nav button{color:#bdbdbd}
 nav button.on{color:#fff;border-color:var(--brand2)}
+/* Colour-coded ladders: green for races, parkrun apricot for parkruns */
+:root{--apricot:#ffa300}
+nav button.tab-race{color:var(--brand2)}
+nav button.tab-race.on{color:#fff;border-color:var(--brand2);background:rgba(93,219,86,.12)}
+nav button.tab-park{color:var(--apricot)}
+nav button.tab-park.on{color:#fff;border-color:var(--apricot);background:rgba(255,163,0,.14)}
+body.park #tbl thead th, body.park #tbl thead th .ic{color:var(--apricot)!important;stroke:var(--apricot)}
+body.park .rank.r1{background:var(--apricot);color:#111}
 .btn{color:#061006}
 .btn.bad{color:#fff}
 .btn.ghost{color:var(--ink)}
@@ -206,8 +214,8 @@ table.dtl th{color:var(--muted);font-weight:600;width:130px;cursor:default}
 .summary div{margin:4px 0}
 .summary .x{position:absolute;top:8px;right:10px;background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer}
 .pill.new{background:var(--brand2);color:#061006}
-.parknote{background:rgba(96,165,250,.12);border:1px solid rgba(96,165,250,.45);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
-.pill.park{background:rgba(96,165,250,.18);color:#60a5fa}
+.parknote{background:rgba(255,163,0,.10);border:1px solid rgba(255,163,0,.5);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+.pill.park{background:rgba(255,163,0,.18);color:#ffa300}
 .pill.auto{background:rgba(96,165,250,.18);color:#93c5fd}
 .autonote{background:#111c2b;border:1px solid #1e3a5f;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13px;color:#cfe1ff}
 .pill.flag{background:rgba(255,92,92,.18);color:#ff9a9a}
@@ -229,8 +237,8 @@ tbody tr:hover td:nth-child(2){background:var(--chip)}
   <div class="brand"><img class="logo" src="marmcast.jpg" alt="MARMCast: for the middle aged runner"><h1>MARMCast <span>Race Ladder</span></h1></div>
   <div class="tag">Community scores for running events, so you know before you enter</div>
   <nav id="nav">
-    <button data-tab="races" class="on">Ladder</button>
-    <button data-tab="parkruns" id="parkTab" hidden>parkrun ladder</button>
+    <button data-tab="races" class="on tab-race">Race Ladder</button>
+    <button data-tab="parkruns" id="parkTab" class="tab-park" hidden>parkrun Ladder</button>
     <button data-tab="submit">Submit a score</button>
     <button data-tab="mine">My submissions</button>
     <button data-tab="review" class="adminOnly" hidden>Review queue <span id="qcount"></span></button>
@@ -247,7 +255,7 @@ tbody tr:hover td:nth-child(2){background:var(--chip)}
 
   <!-- LADDER -->
   <section id="tab-races">
-    <div class="parknote" id="parkNote" hidden><b>parkrun ladder: admin preview.</b> Only admins can see this tab and its scores. Café replaces Swag Bag for parkruns. Add parkruns in <b>Manage races</b> (tick “This is a parkrun”), then score them in <b>Submit a score</b>.</div>
+    <div class="parknote" id="parkNote" hidden><b>parkrun Ladder: admin preview.</b> Only admins can see this tab and its scores. Café replaces Swag Bag for parkruns. Add parkruns in <b>Manage races</b> (tick “This is a parkrun”), then score them in <b>Submit a score</b>.</div>
     <div class="controls">
       <div class="seg" id="srcSeg">
         <button data-src="admin" class="on">Official only</button>
@@ -371,7 +379,7 @@ tbody tr:hover td:nth-child(2){background:var(--chip)}
 <ol>
 <li>Open the site and scroll to the bottom.</li>
 <li>Tap <strong>Admin sign in</strong>, enter your email and password, and tap <strong>Sign in</strong>.</li>
-<li>Five extra tabs appear along the top: <strong>Review queue</strong>, <strong>Manage races</strong>, <strong>Manage results</strong>, <strong>Feedback</strong> and <strong>Admin guide</strong> (plus the normal <strong>Ladder</strong>, <strong>Submit a score</strong> and <strong>My submissions</strong>).</li>
+<li>Six extra tabs appear along the top: <strong>parkrun Ladder</strong> (apricot), <strong>Review queue</strong>, <strong>Manage races</strong>, <strong>Manage results</strong>, <strong>Feedback</strong> and <strong>Admin guide</strong> (plus the normal <strong>Race Ladder</strong> (green), <strong>Submit a score</strong> and <strong>My submissions</strong>).</li>
 <li>When you're done, tap <strong>Sign out (admin)</strong> at the bottom. This only signs out the device you're using.</li>
 </ol>
 <div class="guidetable"><table>
@@ -383,7 +391,7 @@ tbody tr:hover td:nth-child(2){background:var(--chip)}
 </thead>
 <tbody>
 <tr>
-<td>Ladder</td>
+<td>Race Ladder</td>
 <td>The ranked table of races everyone sees</td>
 </tr>
 <tr>
@@ -418,7 +426,7 @@ tbody tr:hover td:nth-child(2){background:var(--chip)}
 </table></div>
 <p>Forgotten your password? Ask the site owner to set a new one.</p>
 <h3>The ladder</h3>
-<p>The <strong>Ladder</strong> tab ranks every race that has at least one score, best <strong>Overall</strong> first. Overall is the average of each runner's total out of 20.</p>
+<p>The <strong>Race Ladder</strong> tab ranks every race that has at least one score, best <strong>Overall</strong> first. Overall is the average of each runner's total out of 20.</p>
 <ul>
 <li><strong>Official only / + Verified public:</strong> official shows the hosts' and guests' official scores; + Verified public adds approved community scores.</li>
 <li><strong>Filters:</strong> search by race, town or country, or filter by country, distance, year or runner (Tim's races, Andy's races, Other runners).</li>
@@ -492,7 +500,7 @@ tbody tr:hover td:nth-child(2){background:var(--chip)}
 <h3>Staying informed</h3>
 <p>The site tells you what's new when you sign in, and can email you too.</p>
 <ul>
-<li><strong>Since your last visit:</strong> a green box at the top of the Ladder shows how many scores are waiting for review, any race suggestions, and how many scores have been published since you last looked, with links straight to each. Tap <strong>×</strong> to hide it.</li>
+<li><strong>Since your last visit:</strong> a green box at the top of the Race Ladder shows how many scores are waiting for review, any race suggestions, and how many scores have been published since you last looked, with links straight to each. Tap <strong>×</strong> to hide it.</li>
 <li><strong>New badges:</strong> anything that arrived since your last visit gets a green <strong>New</strong> label. "Last visit" is remembered separately on each phone or computer.</li>
 </ul>
 <p><strong>Email alerts.</strong> Tap <strong>My notifications</strong> at the bottom of the page (or <strong>Change</strong> in the green box), check your email address, tick what you want and tap <strong>Save</strong>.</p>
@@ -542,8 +550,8 @@ tbody tr:hover td:nth-child(2){background:var(--chip)}
 <li><strong>Keep your password private.</strong> Each admin should have their own login; don't share one.</li>
 <li><strong>Something not right?</strong> Contact the site owner. Most fixes are quick.</li>
 </ul>
-<h3>parkrun ladder (admin preview)</h3>
-<p>The <strong>parkrun ladder</strong> tab is only visible to admins for now. The database hides parkruns and their scores from everyone else, including on the main Ladder and in Submit a score.</p>
+<h3>parkrun Ladder (admin preview)</h3>
+<p>The apricot <strong>parkrun Ladder</strong> tab is only visible to admins for now. The database hides parkruns and their scores from everyone else, including on the Race Ladder and in Submit a score.</p>
 <ul>
 <li>Add a parkrun in <strong>Manage races</strong> and tick <strong>This is a parkrun</strong> (it sets the distance to 5K). You can tick it on an existing race with <strong>Edit</strong>.</li>
 <li>Score it in <strong>Submit a score</strong> as usual. For parkruns the categories are Vibes, Scenery, <strong>Café</strong> and Performance.</li>
@@ -735,6 +743,7 @@ function dbRaceError(error){
 $("nav").addEventListener("click",e=>{ const b=e.target.closest("button[data-tab]"); if(b) showTab(b.dataset.tab); });
 function showTab(t){
   S.park = t==="parkruns";   // the parkrun ladder reuses the Ladder screen
+  document.body.classList.toggle("park", S.park);
   const sec = S.park ? "races" : t;
   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
   document.querySelectorAll("main section").forEach(s=>s.hidden = s.id!=="tab-"+sec);
@@ -859,7 +868,7 @@ function renderTable(){
       ${CATS.map(c=>`<td><span class="sc" style="${heat(a.cats[c.k])}">${fmt(a.cats[c.k])}</span>${tbMark(c.k==="vibes"&&a.vibesTb)}</td>`).join("")}
       <td>${a.n||"–"}</td>
       <td><span class="sc" style="font-size:14px;${heat(a.overall==null?null:a.overall/CATS.length)}">${fmtT(a.overall)}</span></td></tr>`).join("");
-  $("legend").textContent = (S.park ? "parkrun ladder. " : "") + (S.runner==="Other"
+  $("legend").textContent = (S.park ? "parkrun Ladder. " : "") + (S.runner==="Other"
     ? "Showing official scores from runners other than the hosts (e.g. guests). Ranks are among these races."
     : S.runner
     ? `Showing only races ${S.runner} has scored, using ${S.runner}'s own official scores (joint reviews count for both hosts). Ranks are among ${S.runner}'s races.`
