@@ -1,0 +1,78 @@
+# MARMCast podcast robot: listens to new episodes and drafts any race scores into the Review queue.
+# Checks the feed every 3 hours. Most runs finish in seconds ("No new episodes").
+# When there's a new episode it downloads, transcribes (about an hour) and emails the admins.
+# Nothing appears on the site until an admin approves it in the Review queue.
+#
+# Run it by hand: Actions > Podcast robot > Run workflow. You can name an episode
+# (e.g. "Episode 66") and tick "Preview only" to get an email of what it finds without adding anything.
+#
+# Secrets used: SUPABASE_URL, SUPABASE_SECRET_KEY, GEMINI_API_KEY, GMAIL_ADDRESS, GMAIL_APP_PASSWORD (SUMMARY_TO optional)
+name: Podcast robot
+
+on:
+  schedule:
+    - cron: "41 */3 * * *"   # every 3 hours, at 41 minutes past
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: "Episode to process (part of its title, e.g. Episode 66). Leave blank for the next new one."
+        required: false
+        default: ""
+      preview:
+        description: "Preview only: email what it finds, add nothing to the site"
+        type: boolean
+        default: false
+
+concurrency:
+  group: podcast-robot
+  cancel-in-progress: false
+
+jobs:
+  robot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+      GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+      SUMMARY_TO: ${{ secrets.SUMMARY_TO }}
+      SITE: https://${{ github.repository_owner }}.github.io
+      EPISODE: ${{ inputs.episode }}
+      PREVIEW: ${{ inputs.preview }}
+      WHISPER_MODEL: small.en
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Find the robot script
+        id: script
+        run: |
+          s=$(find . -name 'podcast_robot*.py' -not -path './.git/*' | head -1)
+          if [ -z "$s" ]; then echo "Can't find podcast_robot.py. Upload it to .github/scripts/ (see README)."; exit 1; fi
+          echo "path=$s" >> "$GITHUB_OUTPUT"
+
+      - name: Check for a new episode
+        id: check
+        run: python3 "${{ steps.script.outputs.path }}" check
+
+      - name: Set up Python
+        if: steps.check.outputs.work == 'true'
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Remember the speech model between runs
+        if: steps.check.outputs.work == 'true'
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-${{ env.WHISPER_MODEL }}
+
+      - name: Install the transcriber
+        if: steps.check.outputs.work == 'true'
+        run: pip install --quiet faster-whisper
+
+      - name: Listen, transcribe and draft scores
+        if: steps.check.outputs.work == 'true'
+        run: python3 "${{ steps.script.outputs.path }}" run
