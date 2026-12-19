@@ -41,7 +41,7 @@ jobs:
       SITE: https://${{ github.repository_owner }}.github.io
       EPISODE: ${{ inputs.episode }}
       PREVIEW: ${{ inputs.preview }}
-      WHISPER_MODEL: small.en
+      WHISPER_MODEL: medium.en   # better at names; small.en is faster
     steps:
       - uses: actions/checkout@v5
 
