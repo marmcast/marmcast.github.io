@@ -207,7 +207,7 @@ REVIEW_SCHEMA = {
             "confidence": {"type": "STRING", "enum": ["high", "medium", "low"]},
         },
         "required": ["race_name", "year", "scorer", "fourth_category", "fourth", "scenery", "swag", "performance",
-                     "fourth_note", "scenery_note", "swag_note", "performance_note", "timestamp", "confidence"]}}},
+                     "fourth_note", "scenery_note", "swag_note", "performance_note", "timestamp", "confidence"]}},
     "mentioned": {"type": "ARRAY", "items": {
         "type": "OBJECT",
         "properties": {
@@ -218,7 +218,7 @@ REVIEW_SCHEMA = {
             "terrain": {"type": "STRING", "enum": TERRAINS},
             "context": {"type": "STRING", "description": "Why it came up, under 15 words, e.g. 'Andy has booked it for 2027'"},
         },
-        "required": ["name", "city", "country", "distance", "terrain", "context"]}},
+        "required": ["name", "city", "country", "distance", "terrain", "context"]}}},
     "required": ["reviews", "mentioned"],
 }
 
@@ -275,7 +275,12 @@ def ask_gemini(prompt, model):
                 log(f"Gemini busy (HTTP {e.code}); waiting a minute and trying again...")
                 time.sleep(60 * (attempt + 1))
                 continue
-            raise RuntimeError(f"Gemini refused the request: HTTP {e.code}") from None
+            why = ""
+            try:  # Gemini's own reason is about the request, never the transcript
+                why = json.loads(e.read().decode("utf-8", "replace")).get("error", {}).get("message", "")
+            except Exception:
+                pass
+            raise RuntimeError(f"Gemini refused the request: HTTP {e.code}" + (f" ({why[:300]})" if why else "")) from None
         except (KeyError, IndexError, json.JSONDecodeError):
             if attempt < 3:
                 time.sleep(10)
